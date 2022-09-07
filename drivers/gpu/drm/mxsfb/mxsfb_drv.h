@@ -58,6 +58,8 @@ to_mxsfb_drm_private(struct drm_device *drm)
 void mxsfb_enable_axi_clk(struct mxsfb_drm_private *mxsfb);
 void mxsfb_disable_axi_clk(struct mxsfb_drm_private *mxsfb);
 
+void imx8mq_pcie_qos_for_lcdif(void);
+
 int mxsfb_kms_init(struct mxsfb_drm_private *mxsfb);
 
 #endif /* __MXSFB_DRV_H__ */
