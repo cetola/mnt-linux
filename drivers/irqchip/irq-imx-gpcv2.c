@@ -3,6 +3,7 @@
  * Copyright (C) 2015 Freescale Semiconductor, Inc.
  */
 
+#include <linux/arm-smccc.h>
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
 #include <linux/slab.h>
@@ -17,6 +18,13 @@
 #define GPC_IMR1_CORE2		0x1c0
 #define GPC_IMR1_CORE3		0x1d0
 
+#define FSL_SIP_GPC                     0xC2000000
+#define FSL_SIP_CONFIG_GPC_MASK         0x00
+#define FSL_SIP_CONFIG_GPC_UNMASK       0x01
+#define FSL_SIP_CONFIG_GPC_SET_WAKE     0x02
+#define FSL_SIP_CONFIG_GPC_PM_DOMAIN    0x03
+#define FSL_SIP_CONFIG_GPC_SET_AFF      0x04
+#define FSL_SIP_CONFIG_GPC_CORE_WAKE    0x05
 
 struct gpcv2_irqchip_data {
 	struct raw_spinlock	rlock;
@@ -80,12 +88,17 @@ static int imx_gpcv2_irq_set_wake(struct irq_data *d, unsigned int on)
 	unsigned int idx = d->hwirq / 32;
 	unsigned long flags;
 	u32 mask, val;
+	struct arm_smccc_res res;
 
 	raw_spin_lock_irqsave(&cd->rlock, flags);
 	mask = BIT(d->hwirq % 32);
 	val = cd->wakeup_sources[idx];
 
 	cd->wakeup_sources[idx] = on ? (val & ~mask) : (val | mask);
+
+	// save wakeup config in vendor tf-a
+	arm_smccc_smc(FSL_SIP_GPC, FSL_SIP_CONFIG_GPC_SET_WAKE, d->hwirq, on, 0, 0, 0, 0, &res);
+
 	raw_spin_unlock_irqrestore(&cd->rlock, flags);
 
 	/*
@@ -101,6 +114,7 @@ static void imx_gpcv2_irq_unmask(struct irq_data *d)
 	struct gpcv2_irqchip_data *cd = d->chip_data;
 	void __iomem *reg;
 	u32 val;
+	struct arm_smccc_res res;
 
 	raw_spin_lock(&cd->rlock);
 	reg = gpcv2_idx_to_reg(cd, d->hwirq / 32);
@@ -108,6 +122,10 @@ static void imx_gpcv2_irq_unmask(struct irq_data *d)
 	val &= ~BIT(d->hwirq % 32);
 	writel_relaxed(val, reg);
 	raw_spin_unlock(&cd->rlock);
+
+	// call into vendor tf-a
+	//arm_smccc_smc(FSL_SIP_GPC, FSL_SIP_CONFIG_GPC_UNMASK,
+	//							d->hwirq, 0, 0, 0, 0, 0, &res);
 
 	irq_chip_unmask_parent(d);
 }
@@ -117,12 +135,18 @@ static void imx_gpcv2_irq_mask(struct irq_data *d)
 	struct gpcv2_irqchip_data *cd = d->chip_data;
 	void __iomem *reg;
 	u32 val;
+	struct arm_smccc_res res;
 
 	raw_spin_lock(&cd->rlock);
 	reg = gpcv2_idx_to_reg(cd, d->hwirq / 32);
 	val = readl_relaxed(reg);
 	val |= BIT(d->hwirq % 32);
 	writel_relaxed(val, reg);
+
+	// call into vendor tf-a
+	//arm_smccc_smc(FSL_SIP_GPC, FSL_SIP_CONFIG_GPC_MASK,
+	//							d->hwirq, 0, 0, 0, 0, 0, &res);
+
 	raw_spin_unlock(&cd->rlock);
 
 	irq_chip_mask_parent(d);
