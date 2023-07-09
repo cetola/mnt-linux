@@ -1,0 +1,8 @@
+config DRM_IMX_CDNS_MHDP
+        tristate "NXP i.MX8M / LS1028A DRM HDMI/DP"
+        select DRM_CDNS_MHDP
+        select DRM_CDNS_DP
+        select DRM_CDNS_HDMI
+        select DRM_CDNS_AUDIO
+        help
+          Choose this if you want to use HDMI on i.MX8M or DP on LS1028A.
