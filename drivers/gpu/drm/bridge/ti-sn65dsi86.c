@@ -735,6 +735,10 @@ static int ti_sn_attach_host(struct auxiliary_device *adev, struct ti_sn65dsi86 
 	dsi->lanes = 4;
 	dsi->format = MIPI_DSI_FMT_RGB888;
 	dsi->mode_flags = MIPI_DSI_MODE_VIDEO;
+	if (of_property_read_bool(pdata->dev->of_node, "burst-mode")) {
+		dsi->mode_flags |= MIPI_DSI_MODE_VIDEO_BURST;
+		printk(KERN_ALERT "DEBUG ti_sn65dsi86: burst mode enabled\n");
+	};
 
 	/* For i.MX8MP / Samsung DSIM Host, don't guess the HS rate, but read it from DTS */
 	if (of_device_is_compatible(pdata->host_node, "fsl,imx8mp-mipi-dsim")) {
