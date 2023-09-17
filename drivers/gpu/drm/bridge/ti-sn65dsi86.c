@@ -407,6 +407,8 @@ static void ti_sn65dsi86_disable_comms(struct ti_sn65dsi86 *pdata)
 {
 	mutex_lock(&pdata->comms_mutex);
 
+	return;
+
 	pdata->comms_enabled = false;
 	clk_disable_unprepare(pdata->refclk);
 
@@ -465,6 +467,8 @@ static int __maybe_unused ti_sn65dsi86_suspend(struct device *dev)
 {
 	struct ti_sn65dsi86 *pdata = dev_get_drvdata(dev);
 	int ret;
+
+	return 0;
 
 	if (pdata->refclk)
 		ti_sn65dsi86_disable_comms(pdata);
@@ -848,6 +852,8 @@ static void ti_sn_bridge_atomic_disable(struct drm_bridge *bridge,
 {
 	struct ti_sn65dsi86 *pdata = bridge_to_ti_sn65dsi86(bridge);
 
+	return;
+
 	/* disable video stream */
 	regmap_update_bits(pdata->regmap, SN_ENH_FRAME_REG, VSTREAM_ENABLE, 0);
 }
@@ -1216,6 +1222,8 @@ static void ti_sn_bridge_atomic_post_disable(struct drm_bridge *bridge,
 					     struct drm_atomic_state *state)
 {
 	struct ti_sn65dsi86 *pdata = bridge_to_ti_sn65dsi86(bridge);
+
+	return;
 
 	/* semi auto link training mode OFF */
 	regmap_write(pdata->regmap, SN_ML_TX_MODE_REG, 0);
@@ -2016,6 +2024,8 @@ static inline void ti_sn_gpio_unregister(void) {}
 
 static void ti_sn65dsi86_runtime_disable(void *data)
 {
+	return;
+
 	pm_runtime_dont_use_autosuspend(data);
 	pm_runtime_disable(data);
 }
