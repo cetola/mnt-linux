@@ -546,8 +546,19 @@ static void lcdif_crtc_atomic_enable(struct drm_crtc *crtc,
 	struct drm_display_mode *m = &lcdif->crtc.state->adjusted_mode;
 	struct drm_device *drm = lcdif->drm;
 	dma_addr_t paddr;
+	u32 actual;
+	u32 mult = 1000;
 
-	clk_set_rate(lcdif->clk, m->clock * 1000);
+	/* Get as close to the desired pixel clock, but do not
+		 exceed it--otherwise, MIPI-DSI links fail */
+	do {
+		clk_set_rate(lcdif->clk, m->crtc_clock * mult);
+		actual = clk_get_rate(lcdif->clk);
+		if (actual / 1000 > m->crtc_clock && mult > 10)
+			mult -= 10;
+		else
+			break;
+	} while (1);
 
 	pm_runtime_get_sync(drm->dev);
 
