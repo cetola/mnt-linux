@@ -1498,7 +1498,10 @@ static int rk_hdptx_phy_runtime_suspend(struct device *dev)
 {
 	struct rk_hdptx_phy *hdptx = dev_get_drvdata(dev);
 
-	dev_dbg(hdptx->dev, "suspend\n");
+	if (WARN_ON(!hdptx))
+		return -EBUSY;
+	if (WARN_ON(!hdptx->dev))
+		return -EBUSY;
 
 	clk_bulk_disable_unprepare(hdptx->nr_clks, hdptx->clks);
 
@@ -1510,7 +1513,12 @@ static int rk_hdptx_phy_runtime_resume(struct device *dev)
 	struct rk_hdptx_phy *hdptx = dev_get_drvdata(dev);
 	int ret;
 
-	dev_dbg(hdptx->dev, "resume\n");
+	dev_err(dev, "[DEBUG rk_hdptx_phy_runtime_resume] called\n");
+
+	if (WARN_ON(!hdptx))
+		return -EBUSY;
+	if (WARN_ON(!hdptx->dev))
+		return -EBUSY;
 
 	ret = clk_bulk_prepare_enable(hdptx->nr_clks, hdptx->clks);
 	if (ret)
@@ -1589,16 +1597,18 @@ static int rk_hdptx_phy_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, hdptx);
 
-	ret = devm_pm_runtime_enable(dev);
-	if (ret)
-		return dev_err_probe(dev, ret, "Failed to enable runtime PM\n");
-
 	hdptx->phy = devm_phy_create(dev, NULL, &rk_hdptx_phy_ops);
 	if (IS_ERR(hdptx->phy))
 		return dev_err_probe(dev, PTR_ERR(hdptx->phy),
 				     "Failed to create HDMI PHY\n");
 
 	phy_set_drvdata(hdptx->phy, hdptx);
+
+	dev_err(dev, "[DEBUG rk_hdptx_phy_probe] phy_set_drvdata done, about to devm_pm_runtime_enable\n");
+	ret = devm_pm_runtime_enable(dev);
+	if (ret)
+		return dev_err_probe(dev, ret, "Failed to enable runtime PM\n");
+
 	phy_set_bus_width(hdptx->phy, 8);
 
 	phy_provider = devm_of_phy_provider_register(dev, of_phy_simple_xlate);
