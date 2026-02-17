@@ -1021,6 +1021,8 @@ static void rk_hdptx_phy_disable(struct rk_hdptx_phy *hdptx)
 {
 	u32 val;
 
+	dev_dbg(hdptx->dev, "PHY disable\n");
+
 	reset_control_assert(hdptx->rsts[RST_APB].rstc);
 	usleep_range(20, 30);
 	reset_control_deassert(hdptx->rsts[RST_APB].rstc);
@@ -1728,6 +1730,8 @@ static int rk_hdptx_phy_power_off(struct phy *phy)
 {
 	struct rk_hdptx_phy *hdptx = phy_get_drvdata(phy);
 
+	dev_dbg(hdptx->dev, "power_off\n");
+
 	return rk_hdptx_phy_consumer_put(hdptx, false);
 }
 
@@ -2163,12 +2167,16 @@ static int rk_hdptx_phy_clk_prepare(struct clk_hw *hw)
 {
 	struct rk_hdptx_phy *hdptx = to_rk_hdptx_phy(hw);
 
+	dev_dbg(hdptx->dev, "clk_prepare\n");
+
 	return rk_hdptx_phy_consumer_get(hdptx);
 }
 
 static void rk_hdptx_phy_clk_unprepare(struct clk_hw *hw)
 {
 	struct rk_hdptx_phy *hdptx = to_rk_hdptx_phy(hw);
+
+	dev_dbg(hdptx->dev, "clk_unprepare\n");
 
 	rk_hdptx_phy_consumer_put(hdptx, true);
 }
@@ -2339,10 +2347,16 @@ static unsigned long rk_hdptx_phy_clk_recalc_rate(struct clk_hw *hw,
 	int ret;
 
 	ret = regmap_read(hdptx->grf, GRF_HDPTX_CON0, &status);
-	if (ret || !(status & HDPTX_I_PLL_EN))
+	if (ret || !(status & HDPTX_I_PLL_EN)) {
+		dev_dbg(hdptx->dev, "%s ret=%d status=%x\n", __func__, ret, status);
 		return 0;
+	}
 
-	return rk_hdptx_phy_clk_calc_rate_from_pll_cfg(hdptx);
+	u64 rate = rk_hdptx_phy_clk_calc_rate_from_pll_cfg(hdptx);
+
+	dev_dbg(hdptx->dev, "%s from_pll=%llu\n", __func__, rate);
+
+	return rate;
 }
 
 static int rk_hdptx_phy_clk_determine_rate(struct clk_hw *hw,
@@ -2358,6 +2372,9 @@ static int rk_hdptx_phy_clk_determine_rate(struct clk_hw *hw,
 		req->rate = 0;
 		return 0;
 	}
+
+	dev_dbg(hdptx->dev, "%s req=%lu par=%lu cfg=%llu\n", __func__,
+		req->rate, req->best_parent_rate, hdptx->hdmi_cfg.rate);
 
 	if (hdptx->hdmi_cfg.mode == PHY_HDMI_MODE_FRL) {
 		req->rate = hdptx->hdmi_cfg.rate;
@@ -2394,6 +2411,9 @@ static int rk_hdptx_phy_clk_set_rate(struct clk_hw *hw, unsigned long rate,
 				     unsigned long parent_rate)
 {
 	struct rk_hdptx_phy *hdptx = to_rk_hdptx_phy(hw);
+
+	dev_dbg(hdptx->dev, "%s req=%lu par=%lu cfg=%llu\n", __func__,
+		rate, parent_rate, hdptx->hdmi_cfg.rate);
 
 	/*
 	 * The link rate would be normally programmed in HW during
@@ -2446,6 +2466,8 @@ static int rk_hdptx_phy_runtime_suspend(struct device *dev)
 {
 	struct rk_hdptx_phy *hdptx = dev_get_drvdata(dev);
 
+	dev_dbg(hdptx->dev, "suspend\n");
+
 	clk_bulk_disable_unprepare(hdptx->nr_clks, hdptx->clks);
 
 	return 0;
@@ -2455,6 +2477,8 @@ static int rk_hdptx_phy_runtime_resume(struct device *dev)
 {
 	struct rk_hdptx_phy *hdptx = dev_get_drvdata(dev);
 	int ret;
+
+	dev_dbg(hdptx->dev, "resume\n");
 
 	ret = clk_bulk_prepare_enable(hdptx->nr_clks, hdptx->clks);
 	if (ret)
