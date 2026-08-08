@@ -306,6 +306,7 @@ allOf:
         compatible:
           contains:
             const: qcom,adreno-gmu-810.0
+            const: qcom,adreno-gmu-830.0
     then:
       properties:
         reg:
