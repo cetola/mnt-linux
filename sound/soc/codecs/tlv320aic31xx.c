@@ -887,8 +887,12 @@ static int aic31xx_setup_pll(struct snd_soc_component *component,
 	int i;
 
 	if (!aic31xx->sysclk || !aic31xx->p_div) {
-		dev_err(component->dev, "Master clock not supplied\n");
-		return -EINVAL;
+		dev_warn(component->dev, "Master clock not supplied, defaulting to 12288000 Hz.\n");
+		aic31xx->sysclk = 12288000;
+		aic31xx->sysclk_id = AIC31XX_PLL_CLKIN_MCLK;
+		aic31xx->p_div = 1;
+		snd_soc_component_update_bits(component, AIC31XX_CLKMUX, AIC31XX_PLL_CLKIN_MASK,
+					      aic31xx->sysclk_id << AIC31XX_PLL_CLKIN_SHIFT);
 	}
 	mclk_p = aic31xx->sysclk / aic31xx->p_div;
 
