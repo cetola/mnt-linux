@@ -12,11 +12,13 @@
 #include <drm/display/drm_dp_helper.h>
 #include <drm/drm_crtc.h>
 #include <drm/drm_bridge.h>
+#include <linux/timer.h>
+#include <linux/workqueue.h>
 
 #define DP_TIMEOUT_LOOP_COUNT 100
-#define MAX_CR_LOOP 5
-#define MAX_EQ_LOOP 5
-#define MAX_PLL_LOCK_LOOP 5
+#define MAX_CR_LOOP 10
+#define MAX_EQ_LOOP 10
+#define MAX_PLL_LOCK_LOOP 10
 
 /* Training takes 22ms if AUX channel comm fails. Use this as retry interval */
 #define DP_TIMEOUT_TRAINING_US			22000
@@ -169,6 +171,9 @@ struct analogix_dp_device {
 	bool			force_hpd;
 	bool			fast_train_enable;
 	bool			psr_supported;
+	bool			hpd_state;
+	struct timer_list	hpd_timer;
+	struct work_struct	hpd_work;
 
 	struct analogix_dp_plat_data *plat_data;
 };
