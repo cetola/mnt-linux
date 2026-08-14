@@ -19,12 +19,14 @@
 
 #include "../codecs/rt5682.h"
 #include "../codecs/rt5682s.h"
+#include "../codecs/wm8960.h"
+#include "../codecs/tlv320aic31xx.h"
 #include "common.h"
 #include "lpass.h"
 #include "qdsp6/q6afe.h"
 #include "sdw.h"
 
-#define DEFAULT_MCLK_RATE              19200000
+#define DEFAULT_MCLK_RATE              12288000 //19200000
 #define RT5682_PLL_FREQ (48000 * 512)
 #define MI2S_BCLK_RATE		1536000
 
@@ -78,7 +80,7 @@ static int sc7280_headset_init(struct snd_soc_pcm_runtime *rtd)
 
 		if (rval < 0) {
 			dev_err(card->dev, "Unable to add Headset Jack\n");
-			return rval;
+			// return rval;
 		}
 
 		jack = pdata->hs_jack.jack;
@@ -142,7 +144,7 @@ static int sc7280_rt5682_init(struct snd_soc_pcm_runtime *rtd)
 	struct snd_soc_dai *codec_dai = snd_soc_rtd_to_codec(rtd, 0);
 	struct snd_soc_card *card = rtd->card;
 	struct sc7280_snd_data *data = snd_soc_card_get_drvdata(card);
-	int ret;
+	int ret, clk_id;
 
 	if (++data->pri_mi2s_clk_count == 1) {
 		snd_soc_dai_set_sysclk(cpu_dai,
@@ -155,15 +157,21 @@ static int sc7280_rt5682_init(struct snd_soc_pcm_runtime *rtd)
 				SND_SOC_DAIFMT_NB_NF |
 				SND_SOC_DAIFMT_I2S);
 
-	ret = snd_soc_dai_set_pll(codec_dai, RT5682S_PLL2, RT5682S_PLL_S_MCLK,
-					DEFAULT_MCLK_RATE, RT5682_PLL_FREQ);
-	if (ret) {
-		dev_err(rtd->dev, "can't set codec pll: %d\n", ret);
-		return ret;
-	}
+	// ret = snd_soc_dai_set_pll(codec_dai, RT5682S_PLL2, RT5682S_PLL_S_MCLK,
+	// 				DEFAULT_MCLK_RATE, RT5682_PLL_FREQ);
+	// if (ret) {
+	// 	dev_err(rtd->dev, "can't set codec pll: %d\n", ret);
+	// 	return ret;
+	// }
 
-	ret = snd_soc_dai_set_sysclk(codec_dai, RT5682S_SCLK_S_PLL2,
-					RT5682_PLL_FREQ,
+	/* FIXME! ??? */
+	if (device_is_compatible(codec_dai->dev, "wlf,wm8960"))
+		clk_id = WM8960_SYSCLK_MCLK;
+	else
+		clk_id = AIC31XX_PLL_CLKIN_MCLK;
+
+	ret = snd_soc_dai_set_sysclk(codec_dai, clk_id,
+					DEFAULT_MCLK_RATE,
 					SND_SOC_CLOCK_IN);
 
 	if (ret) {
@@ -292,7 +300,7 @@ static int sc7280_snd_startup(struct snd_pcm_substream *substream)
 		ret = sc7280_rt5682_init(rtd);
 		if (ret)
 			return ret;
-		break;
+		return 0;
 	case SECONDARY_MI2S_RX:
 		codec_dai_fmt |= SND_SOC_DAIFMT_NB_NF | SND_SOC_DAIFMT_I2S;
 
@@ -301,7 +309,7 @@ static int sc7280_snd_startup(struct snd_pcm_substream *substream)
 
 		snd_soc_dai_set_fmt(cpu_dai, fmt);
 		snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
-		break;
+		return 0;
 	default:
 		break;
 	}
