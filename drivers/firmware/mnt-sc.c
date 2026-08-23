@@ -487,7 +487,7 @@ static ssize_t store_uart(struct device *dev, struct device_attribute *attr,
 	struct mntsc_driver_data *mntsc =
 		(struct mntsc_driver_data *)dev_get_drvdata(dev);
 	char cmd[64];
-	snprintf(cmd, (count > 64 ? count : 64), "%s", buf);
+	snprintf(cmd, sizeof(cmd), "%s", buf);
 	cmd[63] = 0;
 	sc_cmdresp_retry(mntsc, cmd, uart_resp);
 	return count;
