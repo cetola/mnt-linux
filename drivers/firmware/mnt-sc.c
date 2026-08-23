@@ -413,7 +413,7 @@ static ssize_t sc_cmdresp(struct mntsc_driver_data *mntsc, char *cmd, uint8_t re
 							ret = -EAGAIN;
 							break;
 						}
-					} else if (vcount >= 4 && strncmp(rxbuf, "err ", 4)) {
+					} else if (vcount >= 4 && !strncmp(rxbuf, "err ", 4)) {
 						dev_err(&mntsc->spi->dev, "mntsc: error response: %s\n", rxbuf);
 						ret = -EAGAIN;
 						break;
