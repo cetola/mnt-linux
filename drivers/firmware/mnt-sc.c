@@ -728,7 +728,7 @@ static const struct of_device_id of_mntre_sc_match[] = {
 MODULE_DEVICE_TABLE(of, of_mntre_sc_match);
 
 static struct spi_device_id mntsc_spi_dev_id[] = {
-	{ "mntre,system-controller", 0 },
+	{ "system-controller", 0 },
 	{},
 };
 MODULE_DEVICE_TABLE(spi, mntsc_spi_dev_id);
