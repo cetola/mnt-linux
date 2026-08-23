@@ -563,10 +563,10 @@ static ssize_t show_firmware(struct device *dev, struct device_attribute *attr,
 	ret = sc_cmdresp_retry(mntsc, "(0f)", str1);
 	if (ret)
 		return 0;
-	ret = sc_cmdresp_retry(mntsc, "(1f)", str1);
+	ret = sc_cmdresp_retry(mntsc, "(1f)", str2);
 	if (ret)
 		return 0;
-	ret = sc_cmdresp_retry(mntsc, "(2f)", str1);
+	ret = sc_cmdresp_retry(mntsc, "(2f)", str3);
 	if (ret)
 		return 0;
 
