@@ -1571,17 +1571,14 @@ static int analogix_dp_aux_done_probing(struct drm_dp_aux *aux)
 	struct analogix_dp_device *dp = to_dp(aux);
 	struct analogix_dp_plat_data *plat_data = dp->plat_data;
 	int port = plat_data->dev_type == EXYNOS_DP ? 0 : 1;
-	int ret;
 
 	/*
 	 * If drm_of_find_panel_or_bridge() returns -ENODEV, there may be no valid panel
 	 * or bridge nodes. The driver should go on for the driver-free bridge or the DP
 	 * mode applications.
 	 */
-	ret = drm_of_find_panel_or_bridge(dp->dev->of_node, port, 0,
-					  &plat_data->panel, &plat_data->next_bridge);
-	if (ret && ret != -ENODEV)
-		return ret;
+	drm_of_find_panel_or_bridge(dp->dev->of_node, port, 0,
+				    &plat_data->panel, &plat_data->next_bridge);
 
 	return component_add(dp->dev, plat_data->ops);
 }
