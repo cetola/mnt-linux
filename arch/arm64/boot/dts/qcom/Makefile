@@ -529,3 +529,9 @@ dtb-$(CONFIG_ARCH_QCOM) += qcs6490-mnt-reform2.dtb
 dtb-$(CONFIG_ARCH_QCOM) += qcs6490-mnt-pocket-reform.dtb
 
 dtb-$(CONFIG_ARCH_QCOM) += qcs6490-mnt-reform-next.dtb
+
+dtb-$(CONFIG_ARCH_QCOM) += qcs8550-mnt-reform2.dtb
+
+dtb-$(CONFIG_ARCH_QCOM) += qcs8550-mnt-pocket-reform.dtb
+
+dtb-$(CONFIG_ARCH_QCOM) += qcs8550-mnt-reform-next.dtb
