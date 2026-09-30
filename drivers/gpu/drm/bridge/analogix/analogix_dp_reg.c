@@ -376,12 +376,14 @@ int analogix_dp_init_analog_func(struct analogix_dp_device *dp)
 	return 0;
 }
 
+// TODO check: the following three were modified before cleanup
+// probably those changes were unnecessary, but double check
 void analogix_dp_clear_hotplug_interrupts(struct analogix_dp_device *dp)
 {
 	u32 reg;
 
-	if (dp->hpd_gpiod)
-		return;
+	//if (dp->hpd_gpiod)
+	//	return;
 
 	reg = HOTPLUG_CHG | HPD_LOST | PLUG;
 	writel(reg, dp->reg_base + ANALOGIX_DP_COMMON_INT_STA_4);
@@ -394,14 +396,15 @@ void analogix_dp_init_hpd(struct analogix_dp_device *dp)
 {
 	u32 reg;
 
-	if (dp->hpd_gpiod)
-		return;
+	//if (dp->hpd_gpiod)
+	//	return;
 
 	analogix_dp_clear_hotplug_interrupts(dp);
 
-	reg = readl(dp->reg_base + ANALOGIX_DP_SYS_CTL_3);
-	reg &= ~(F_HPD | HPD_CTRL);
-	writel(reg, dp->reg_base + ANALOGIX_DP_SYS_CTL_3);
+	// TODO test
+	//reg = readl(dp->reg_base + ANALOGIX_DP_SYS_CTL_3);
+	//reg &= ~(F_HPD | HPD_CTRL);
+	//writel(reg, dp->reg_base + ANALOGIX_DP_SYS_CTL_3);
 }
 
 void analogix_dp_force_hpd(struct analogix_dp_device *dp)
@@ -417,13 +420,13 @@ enum dp_irq_type analogix_dp_get_irq_type(struct analogix_dp_device *dp)
 {
 	u32 reg;
 
-	if (dp->hpd_gpiod) {
+	/*if (dp->hpd_gpiod) {
 		reg = gpiod_get_value(dp->hpd_gpiod);
 		if (reg)
 			return DP_IRQ_TYPE_HP_CABLE_IN;
 		else
 			return DP_IRQ_TYPE_HP_CABLE_OUT;
-	} else {
+	} else {*/
 		/* Parse hotplug interrupt status register */
 		reg = readl(dp->reg_base + ANALOGIX_DP_COMMON_INT_STA_4);
 
@@ -437,7 +440,7 @@ enum dp_irq_type analogix_dp_get_irq_type(struct analogix_dp_device *dp)
 			return DP_IRQ_TYPE_HP_CHANGE;
 
 		return DP_IRQ_TYPE_UNKNOWN;
-	}
+	//}
 }
 
 void analogix_dp_reset_aux(struct analogix_dp_device *dp)
@@ -591,6 +594,9 @@ void analogix_dp_set_lane_link_training(struct analogix_dp_device *dp)
 			     DP_TRAIN_VOLTAGE_SWING_SHIFT;
 			pe = (training_lane & DP_TRAIN_PRE_EMPHASIS_MASK) >>
 			     DP_TRAIN_PRE_EMPHASIS_SHIFT;
+
+			dev_info(dp->dev, "[analogix_dp_set_lane_link_training] lane %d swing: %d pre_emph: %d\n", lane, vs, pe);
+
 			phy_cfg.dp.voltage[lane] = vs;
 			phy_cfg.dp.pre[lane] = pe;
 		}
@@ -981,6 +987,7 @@ ssize_t analogix_dp_transfer(struct analogix_dp_device *dp,
 	int ret;
 
 	/* Buffer size of AUX CH is 16 bytes */
+	/* BTW this only works because the magic number DP_AUX_MAX_PAYLOAD_BYTES corresponds */
 	if (WARN_ON(msg->size > 16))
 		return -E2BIG;
 
@@ -1068,12 +1075,20 @@ ssize_t analogix_dp_transfer(struct analogix_dp_device *dp,
 
 		writel(AUX_ERR, dp->reg_base + ANALOGIX_DP_INT_STA);
 
-		if (aux_status == AUX_STATUS_TIMEOUT_ERROR)
-			return -ETIMEDOUT;
+		if (aux_status == AUX_STATUS_TIMEOUT_ERROR) {
+			dev_dbg(dp->dev, "AUX TIMEOUT\n");
+			/* critical change!
+			 * -EBUSY is the only thing that works to resume on timeouts!
+			 */
+			return -EBUSY;
+		}
 
-		dev_warn(dp->dev, "AUX CH error happened: %#x (%d)\n",
-			 aux_status, !!(reg & AUX_ERR));
-		goto aux_error;
+		if (aux_status != AUX_STATUS_OK) {
+			// TODO: DELL S2722DC has lots of "6" errors (AUX_STATUS_RX_SHORT_ERROR)
+			dev_warn(dp->dev, "AUX CH error happened: %#x (%d)\n",
+				 aux_status, !!(reg & AUX_ERR));
+			goto aux_error;
+		}
 	}
 
 	if (msg->request & DP_AUX_I2C_READ) {
@@ -1103,5 +1118,6 @@ aux_error:
 	/* if aux err happen, reset aux */
 	analogix_dp_init_aux(dp);
 
-	return -EREMOTEIO;
+	// TODO confirm if necessary
+	return -EAGAIN;
 }
