@@ -955,18 +955,6 @@ static void analogix_dp_hpd_timer_cb(struct timer_list *hpd_timer)
 	} else {
 		dp->hpd_state = false;
 	}
-
-	/* HACK: something in the kernel is messing with powered_down, causing i2c/aux transfers to fail.
-	 * Combat that here.
-	 */
-	if (dp->hpd_state) {
-		if (dp->connector)
-			dp->connector->force = DRM_FORCE_ON;
-		dp->aux.powered_down = false;
-	} else {
-		if (dp->connector)
-			dp->connector->force = DRM_FORCE_OFF;
-	}
 	mod_timer(hpd_timer, jiffies + msecs_to_jiffies(HPD_POLL_MS));
 }
 
@@ -974,11 +962,6 @@ static void analogix_dp_hpd_work(struct work_struct *hpd_work)
 {
 	struct analogix_dp_device *dp = to_dp(hpd_work);
 	dev_info(dp->dev, "[analogix_dp_hpd_work] HPD state: %d\n", dp->hpd_state);
-	if (dp->connector) {
-		dp->connector->status = dp->hpd_state ? connector_status_connected : connector_status_disconnected;
-		dp->connector->epoch_counter++;
-		drm_kms_helper_connector_hotplug_event(dp->connector);
-	}
 }
 
 static int analogix_dp_bridge_attach(struct drm_bridge *bridge,
@@ -1587,7 +1570,6 @@ int analogix_dp_bind(struct analogix_dp_device *dp, struct drm_device *drm_dev)
 
 	/* GPIO-based HPD interrupt seems broken on RK3588,
 	 * so set up a polling timer instead */
-	dp->connector = drm_bridge_connector_init(drm_dev, dp->plat_data->encoder);
 	INIT_WORK(&dp->hpd_work, analogix_dp_hpd_work);
 	timer_setup(&dp->hpd_timer, analogix_dp_hpd_timer_cb, TIMER_DEFERRABLE);
 	mod_timer(&dp->hpd_timer,
