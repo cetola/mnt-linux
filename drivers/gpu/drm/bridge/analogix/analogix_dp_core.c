@@ -27,6 +27,7 @@
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_bridge.h>
+#include <drm/drm_bridge_connector.h>
 #include <drm/drm_crtc.h>
 #include <drm/drm_device.h>
 #include <drm/drm_edid.h>
@@ -60,19 +61,6 @@ static void analogix_dp_init_dp(struct analogix_dp_device *dp)
 
 	analogix_dp_init_hpd(dp);
 	analogix_dp_init_aux(dp);
-}
-
-static int analogix_dp_detect_hpd(struct analogix_dp_device *dp)
-{
-	if (analogix_dp_get_plug_in_status(dp) == 0) {
-		/*
-		 * The eDP TRM indicates that if HPD_STATUS(RO) is 0, AUX CH
-		 * will not work, so we need to set HPD_STATUS manually.
-		 */
-		analogix_dp_force_hpd(dp);
-		return 0;
-	}
-	return 1;
 }
 
 static bool analogix_dp_detect_sink_psr(struct analogix_dp_device *dp)
@@ -879,6 +867,7 @@ static const struct drm_edid *analogix_dp_bridge_edid_read(struct drm_bridge *br
 	if (!dp->force_hpd && (!dp->hpd_state || !dp->hpd_low_state_seen)) {
 		dev_info(dp->dev, "[analogix_dp_bridge_edid_read] -> disconnected, skip\n");
 		return 0;
+	}
 
 	/* TODO quite blunt */
 	analogix_dp_force_hpd(dp);
@@ -926,10 +915,11 @@ analogix_dp_bridge_detect(struct drm_bridge *bridge, struct drm_connector *conne
 	return status;
 }
 
-static enum drm_mode_status analogix_dp_mode_valid(struct drm_connector *connector,
+static enum drm_mode_status analogix_dp_mode_valid(struct drm_bridge *bridge,
+						   const struct drm_display_info *info,
 						   const struct drm_display_mode *mode)
 {
-	struct analogix_dp_device *dp = to_dp(connector);
+	struct analogix_dp_device *dp = to_dp(bridge);
 	dev_info(dp->dev, "[analogix_dp_mode_valid] %d x %d @ %d kHz\n", mode->hdisplay, mode->vdisplay, mode->clock);
 
 	/* HACK: filter out non-working modes of Xreal Glasses */
@@ -970,10 +960,12 @@ static void analogix_dp_hpd_timer_cb(struct timer_list *hpd_timer)
 	 * Combat that here.
 	 */
 	if (dp->hpd_state) {
-		dp->connector.force = DRM_FORCE_ON;
+		if (dp->connector)
+			dp->connector->force = DRM_FORCE_ON;
 		dp->aux.powered_down = false;
 	} else {
-		dp->connector.force = DRM_FORCE_OFF;
+		if (dp->connector)
+			dp->connector->force = DRM_FORCE_OFF;
 	}
 	mod_timer(hpd_timer, jiffies + msecs_to_jiffies(HPD_POLL_MS));
 }
@@ -982,10 +974,10 @@ static void analogix_dp_hpd_work(struct work_struct *hpd_work)
 {
 	struct analogix_dp_device *dp = to_dp(hpd_work);
 	dev_info(dp->dev, "[analogix_dp_hpd_work] HPD state: %d\n", dp->hpd_state);
-	if (!dp->plat_data->skip_connector) {
-		dp->connector.status = dp->hpd_state ? connector_status_connected : connector_status_disconnected;
-		dp->connector.epoch_counter++;
-		drm_kms_helper_connector_hotplug_event(&dp->connector);
+	if (dp->connector) {
+		dp->connector->status = dp->hpd_state ? connector_status_connected : connector_status_disconnected;
+		dp->connector->epoch_counter++;
+		drm_kms_helper_connector_hotplug_event(dp->connector);
 	}
 }
 
@@ -1595,6 +1587,7 @@ int analogix_dp_bind(struct analogix_dp_device *dp, struct drm_device *drm_dev)
 
 	/* GPIO-based HPD interrupt seems broken on RK3588,
 	 * so set up a polling timer instead */
+	dp->connector = drm_bridge_connector_init(drm_dev, dp->plat_data->encoder);
 	INIT_WORK(&dp->hpd_work, analogix_dp_hpd_work);
 	timer_setup(&dp->hpd_timer, analogix_dp_hpd_timer_cb, TIMER_DEFERRABLE);
 	mod_timer(&dp->hpd_timer,
