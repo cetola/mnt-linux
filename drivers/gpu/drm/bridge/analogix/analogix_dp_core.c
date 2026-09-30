@@ -19,6 +19,8 @@
 #include <linux/of.h>
 #include <linux/phy/phy.h>
 #include <linux/platform_device.h>
+#include <linux/timer.h>
+#include <linux/workqueue.h>
 
 #include <drm/bridge/analogix_dp.h>
 #include <drm/display/drm_dp_aux_bus.h>
@@ -37,11 +39,13 @@
 #include "analogix_dp_reg.h"
 
 #define to_dp(nm)	container_of(nm, struct analogix_dp_device, nm)
+#define HPD_POLL_MS	500
 
 static const bool verify_fast_training;
 
 static void analogix_dp_init_dp(struct analogix_dp_device *dp)
 {
+	dev_info(dp->dev, "[analogix_dp_init_dp]\n");
 	analogix_dp_reset(dp);
 
 	analogix_dp_swreset(dp);
@@ -60,41 +64,15 @@ static void analogix_dp_init_dp(struct analogix_dp_device *dp)
 
 static int analogix_dp_detect_hpd(struct analogix_dp_device *dp)
 {
-	int timeout_loop = 0;
-
-	while (timeout_loop < DP_TIMEOUT_LOOP_COUNT) {
-		if (analogix_dp_get_plug_in_status(dp) == 0)
-			return 0;
-
-		timeout_loop++;
-		usleep_range(1000, 1100);
+	if (analogix_dp_get_plug_in_status(dp) == 0) {
+		/*
+		 * The eDP TRM indicates that if HPD_STATUS(RO) is 0, AUX CH
+		 * will not work, so we need to set HPD_STATUS manually.
+		 */
+		analogix_dp_force_hpd(dp);
+		return 0;
 	}
-
-	/*
-	 * Some edp screen do not have hpd signal, so we can't just
-	 * return failed when hpd plug in detect failed, DT property
-	 * "force-hpd" would indicate whether driver need this.
-	 */
-	if (!dp->force_hpd)
-		return -ETIMEDOUT;
-
-	/*
-	 * The eDP TRM indicate that if HPD_STATUS(RO) is 0, AUX CH
-	 * will not work, so we need to give a force hpd action to
-	 * set HPD_STATUS manually.
-	 */
-	dev_dbg(dp->dev, "failed to get hpd plug status, try to force hpd\n");
-
-	analogix_dp_force_hpd(dp);
-
-	if (analogix_dp_get_plug_in_status(dp) != 0) {
-		dev_err(dp->dev, "failed to get hpd plug in status\n");
-		return -EINVAL;
-	}
-
-	dev_dbg(dp->dev, "success to get plug in status after force hpd\n");
-
-	return 0;
+	return 1;
 }
 
 static bool analogix_dp_detect_sink_psr(struct analogix_dp_device *dp)
@@ -314,6 +292,7 @@ static void analogix_dp_get_adjust_training_lane(struct analogix_dp_device *dp,
 		pre_emphasis >>= DP_TRAIN_PRE_EMPHASIS_SHIFT;
 		training_lane = DPCD_VOLTAGE_SWING_SET(voltage_swing) |
 				DPCD_PRE_EMPHASIS_SET(pre_emphasis);
+		dev_info(dp->dev, "[analogix_dp] lane %d swing: %d pre_emph: %d\n", lane, voltage_swing, pre_emphasis);
 
 		if (voltage_swing == VOLTAGE_LEVEL_3)
 			training_lane |= DP_TRAIN_MAX_SWING_REACHED;
@@ -330,7 +309,8 @@ static int analogix_dp_process_clock_recovery(struct analogix_dp_device *dp)
 	u8 voltage_swing, pre_emphasis, training_lane;
 	u8 link_status[DP_LINK_STATUS_SIZE];
 
-	usleep_range(100, 101);
+	// via 337038d31c59d405b89efa7b28fd230273f997ad
+	drm_dp_link_train_clock_recovery_delay(&dp->aux, dp->dpcd);
 
 	lane_count = dp->link_train.lane_count;
 
@@ -393,7 +373,7 @@ static int analogix_dp_process_equalizer_training(struct analogix_dp_device *dp)
 	u32 reg;
 	u8 link_status[DP_LINK_STATUS_SIZE];
 
-	usleep_range(400, 401);
+	drm_dp_link_train_channel_eq_delay(&dp->aux, dp->dpcd);
 
 	lane_count = dp->link_train.lane_count;
 
@@ -414,15 +394,26 @@ static int analogix_dp_process_equalizer_training(struct analogix_dp_device *dp)
 		if (retval < 0)
 			return retval;
 
-		dev_dbg(dp->dev, "Link Training success!\n");
+		// TODO HACK: if training determined we need swing 2 (long cable), boost further to swing 3
+		// to combat noise
+		for (int lane = 0; lane < dp->link_train.lane_count; lane++) {
+			int vs = (dp->link_train.training_lane[lane] >> DP_TRAIN_VOLTAGE_SWING_SHIFT) & 3;
+			if (vs == 2) {
+				dp->link_train.training_lane[lane] = 3 << DP_TRAIN_VOLTAGE_SWING_SHIFT;
+				dev_info(dp->dev, "lane %d voltage swing boosted from 2 to 3.\n", lane);
+			}
+		}
+		analogix_dp_set_lane_link_training(dp);
+
+		dev_info(dp->dev, "Link Training success!\n");
 		analogix_dp_get_link_bandwidth(dp, &reg);
 		dp->link_train.link_rate = reg;
-		dev_dbg(dp->dev, "final bandwidth = %.2x\n",
+		dev_info(dp->dev, "final bandwidth = %.2x\n",
 			dp->link_train.link_rate);
 
 		analogix_dp_get_lane_count(dp, &reg);
 		dp->link_train.lane_count = reg;
-		dev_dbg(dp->dev, "final lane count = %.2x\n",
+		dev_info(dp->dev, "final lane count = %.2x\n",
 			dp->link_train.lane_count);
 
 		dp->link_train.lt_state = FINISHED;
@@ -482,23 +473,31 @@ static int analogix_dp_full_link_train(struct analogix_dp_device *dp,
 {
 	int retval = 0;
 	bool training_finished = false;
+	dev_info(dp->dev, "[analogix_dp_full_link_train]\n");
 
-	/* Initialize by reading RX's DPCD */
-	analogix_dp_get_max_rx_bandwidth(dp, &dp->link_train.link_rate);
-	analogix_dp_get_max_rx_lane_count(dp, &dp->link_train.lane_count);
+	for (int i=0; i<10; i++) {
+		/* Initialize by reading RX's DPCD */
+		analogix_dp_get_max_rx_bandwidth(dp, &dp->link_train.link_rate);
+		analogix_dp_get_max_rx_lane_count(dp, &dp->link_train.lane_count);
+		if (dp->link_train.link_rate != 0 &&
+		    dp->link_train.lane_count != 0) {
+			dev_info(dp->dev, "[analogix_dp_full_link_train] link_rate/lane_count read after %d tries\n", i);
+			break;
+		}
+	}
 
 	if ((dp->link_train.link_rate != DP_LINK_BW_1_62) &&
 	    (dp->link_train.link_rate != DP_LINK_BW_2_7) &&
 	    (dp->link_train.link_rate != DP_LINK_BW_5_4)) {
-		dev_err(dp->dev, "Rx Max Link Rate is abnormal :%x !\n",
+		dev_err(dp->dev, "Rx Max Link Rate is abnormal: %x\n",
 			dp->link_train.link_rate);
-		dp->link_train.link_rate = DP_LINK_BW_1_62;
+		dp->link_train.link_rate = max_rate;
 	}
 
 	if (dp->link_train.lane_count == 0) {
-		dev_err(dp->dev, "Rx Max Lane count is abnormal :%x !\n",
+		dev_err(dp->dev, "Rx Max Lane count is abnormal: %x\n",
 			dp->link_train.lane_count);
-		dp->link_train.lane_count = (u8)LANE_COUNT1;
+		dp->link_train.lane_count = (u8)max_lanes;
 	}
 
 	/* Setup TX lane count & rate */
@@ -534,12 +533,14 @@ static int analogix_dp_full_link_train(struct analogix_dp_device *dp,
 			training_finished = 1;
 			break;
 		case FAILED:
+			dev_info(dp->dev, "[analogix_dp_full_link_train] EREMOTEIO\n");
 			return -EREMOTEIO;
 		}
 	}
 	if (retval)
 		dev_err(dp->dev, "eDP link training failed (%d)\n", retval);
-
+	else
+		dev_info(dp->dev, "[analogix_dp_full_link_train] link training successful.\n");
 	return retval;
 }
 
@@ -547,6 +548,7 @@ static int analogix_dp_fast_link_train(struct analogix_dp_device *dp)
 {
 	int ret;
 	u8 link_status[DP_LINK_STATUS_SIZE];
+	dev_info(dp->dev, "[analogix_dp_fast_link_train]\n");
 
 	analogix_dp_set_link_bandwidth(dp, dp->link_train.link_rate);
 	ret = analogix_dp_wait_pll_locked(dp);
@@ -721,9 +723,7 @@ static irqreturn_t analogix_dp_irq_thread(int irq, void *arg)
 	irq_type = analogix_dp_get_irq_type(dp);
 	if (irq_type & DP_IRQ_TYPE_HP_CABLE_IN ||
 	    irq_type & DP_IRQ_TYPE_HP_CABLE_OUT) {
-		dev_dbg(dp->dev, "Detected cable status changed!\n");
-		if (dp->drm_dev)
-			drm_helper_hpd_irq_event(dp->drm_dev);
+		dev_info(dp->dev, "detected cable status change\n");
 	}
 
 	if (irq_type != DP_IRQ_TYPE_UNKNOWN) {
@@ -745,14 +745,27 @@ static int analogix_dp_fast_link_train_detection(struct analogix_dp_device *dp)
 		return ret;
 	}
 	dp->fast_train_enable = !!(spread & DP_NO_AUX_HANDSHAKE_LINK_TRAINING);
-	dev_dbg(dp->dev, "fast link training %s\n",
+	dev_info(dp->dev, "fast link training %s\n",
 		dp->fast_train_enable ? "supported" : "unsupported");
 	return 0;
 }
 
 static int analogix_dp_commit(struct analogix_dp_device *dp)
 {
+	dev_info(dp->dev, "[analogix_dp_commit]\n");
 	int ret;
+
+	if (!dp->force_hpd && (!dp->hpd_state || !dp->hpd_low_state_seen)) {
+		dev_info(dp->dev, "[analogix_dp_commit] display not connected, skipping.\n");
+		return -ENODEV;
+	}
+
+	// via 337038d31c59d405b89efa7b28fd230273f997ad
+	ret = drm_dp_read_dpcd_caps(&dp->aux, dp->dpcd);
+	if (ret < 0) {
+		dev_err(dp->dev, "failed to read dpcd caps: %d\n", ret);
+		return ret;
+	}
 
 	ret = analogix_dp_train_link(dp);
 	if (ret) {
@@ -862,6 +875,14 @@ static const struct drm_edid *analogix_dp_bridge_edid_read(struct drm_bridge *br
 {
 	struct analogix_dp_device *dp = to_dp(bridge);
 
+	dev_info(dp->dev, "[analogix_dp_bridge_edid_read]\n");
+	if (!dp->force_hpd && (!dp->hpd_state || !dp->hpd_low_state_seen)) {
+		dev_info(dp->dev, "[analogix_dp_bridge_edid_read] -> disconnected, skip\n");
+		return 0;
+
+	/* TODO quite blunt */
+	analogix_dp_force_hpd(dp);
+
 	return drm_edid_read_ddc(connector, &dp->aux.ddc);
 }
 
@@ -897,13 +918,75 @@ analogix_dp_bridge_detect(struct drm_bridge *bridge, struct drm_connector *conne
 	struct analogix_dp_device *dp = to_dp(bridge);
 	enum drm_connector_status status = connector_status_disconnected;
 
-	if (dp->plat_data->next_bridge)
-		return connector_status_connected;
-
-	if (!analogix_dp_detect_hpd(dp))
+	if (dp->force_hpd || (dp->hpd_state && dp->hpd_low_state_seen))
 		status = connector_status_connected;
 
+	dev_info(dp->dev, "[analogix_dp_bridge_detect] status: %d\n", status);
+
 	return status;
+}
+
+static enum drm_mode_status analogix_dp_mode_valid(struct drm_connector *connector,
+						   const struct drm_display_mode *mode)
+{
+	struct analogix_dp_device *dp = to_dp(connector);
+	dev_info(dp->dev, "[analogix_dp_mode_valid] %d x %d @ %d kHz\n", mode->hdisplay, mode->vdisplay, mode->clock);
+
+	/* HACK: filter out non-working modes of Xreal Glasses */
+	if (mode->clock >= 220000 && mode->hdisplay == 1920 && mode->vdisplay == 1080)
+		return MODE_CLOCK_HIGH;
+
+	/* HACK: filter out other non-working modes */
+	/* TODO make configurable in DTS / module params */
+	if (mode->clock >= 250000 || mode->hdisplay == 2048)
+		return MODE_CLOCK_HIGH;
+	if (mode->hdisplay == 640)
+		return MODE_CLOCK_LOW;
+
+	return MODE_OK;
+}
+
+static void analogix_dp_hpd_timer_cb(struct timer_list *hpd_timer)
+{
+	struct analogix_dp_device *dp = to_dp(hpd_timer);
+	bool new_hpd_state = dp->force_hpd || !analogix_dp_get_plug_in_status(dp);
+
+	/* when the eDP cable is disconnected in Pocket Reform, HPD
+	 * is stuck at "high". so we wait for the first low -> high edge.
+	 */
+	if (!new_hpd_state) {
+		dp->hpd_low_state_seen = true;
+	}
+	if (dp->force_hpd || dp->hpd_low_state_seen) {
+		if (dp->hpd_state != new_hpd_state) {
+			dp->hpd_state = new_hpd_state;
+			schedule_work(&dp->hpd_work);
+		}
+	} else {
+		dp->hpd_state = false;
+	}
+
+	/* HACK: something in the kernel is messing with powered_down, causing i2c/aux transfers to fail.
+	 * Combat that here.
+	 */
+	if (dp->hpd_state) {
+		dp->connector.force = DRM_FORCE_ON;
+		dp->aux.powered_down = false;
+	} else {
+		dp->connector.force = DRM_FORCE_OFF;
+	}
+	mod_timer(hpd_timer, jiffies + msecs_to_jiffies(HPD_POLL_MS));
+}
+
+static void analogix_dp_hpd_work(struct work_struct *hpd_work)
+{
+	struct analogix_dp_device *dp = to_dp(hpd_work);
+	dev_info(dp->dev, "[analogix_dp_hpd_work] HPD state: %d\n", dp->hpd_state);
+	if (!dp->plat_data->skip_connector) {
+		dp->connector.status = dp->hpd_state ? connector_status_connected : connector_status_disconnected;
+		dp->connector.epoch_counter++;
+		drm_kms_helper_connector_hotplug_event(&dp->connector);
+	}
 }
 
 static int analogix_dp_bridge_attach(struct drm_bridge *bridge,
@@ -995,17 +1078,6 @@ static int analogix_dp_set_bridge(struct analogix_dp_device *dp)
 	if (ret)
 		return ret;
 
-	/*
-	 * According to DP spec v1.3 chap 3.5.1.2 Link Training,
-	 * We should first make sure the HPD signal is asserted high by device
-	 * when we want to establish a link with it.
-	 */
-	ret = analogix_dp_detect_hpd(dp);
-	if (ret) {
-		DRM_ERROR("failed to get hpd single ret = %d\n", ret);
-		goto out_dp_init;
-	}
-
 	ret = analogix_dp_commit(dp);
 	if (ret) {
 		DRM_ERROR("dp commit error, ret = %d\n", ret);
@@ -1031,6 +1103,7 @@ static void analogix_dp_bridge_mode_set(struct drm_bridge *bridge,
 	struct drm_connector *connector;
 	struct drm_display_info *display_info;
 	int vic;
+	dev_info(dp->dev, "[analogix_dp_bridge_mode_set]\n");
 
 	connector = drm_atomic_get_new_connector_for_encoder(state, bridge->encoder);
 	if (!connector)
@@ -1056,7 +1129,7 @@ static void analogix_dp_bridge_mode_set(struct drm_bridge *bridge,
 		video->ycbcr_coeff = COLOR_YCBCR709;
 	}
 
-	/* Input vide bpc and color_formats */
+	/* Input video bpc and color_formats */
 	switch (display_info->bpc) {
 	case 12:
 		video->color_depth = COLOR_12;
@@ -1112,6 +1185,12 @@ static void analogix_dp_bridge_atomic_enable(struct drm_bridge *bridge,
 	struct drm_crtc_state *old_crtc_state, *new_crtc_state;
 	int timeout_loop = 0;
 	int ret;
+	dev_info(dp->dev, "[analogix_dp_bridge_atomic_enable]\n");
+
+	if (!dp->force_hpd && (!dp->hpd_state || !dp->hpd_low_state_seen)) {
+		dev_info(dp->dev, "[analogix_dp_bridge_atomic_enable] display not connected, skipping.\n");
+		return;
+	}
 
 	crtc = analogix_dp_get_new_crtc(dp, old_state);
 	if (!crtc)
@@ -1144,12 +1223,13 @@ static void analogix_dp_bridge_atomic_enable(struct drm_bridge *bridge,
 		timeout_loop++;
 		usleep_range(10, 11);
 	}
-	dev_err(dp->dev, "too many times retry set bridge, give it up\n");
+	dev_err(dp->dev, "too many retries setting bridge, giving up\n");
 }
 
 static void analogix_dp_bridge_disable(struct drm_bridge *bridge)
 {
 	struct analogix_dp_device *dp = to_dp(bridge);
+	dev_info(dp->dev, "[analogix_dp_bridge_disable]\n");
 
 	if (dp->dpms_mode != DRM_MODE_DPMS_ON)
 		return;
@@ -1173,6 +1253,7 @@ static void analogix_dp_bridge_atomic_disable(struct drm_bridge *bridge,
 	struct drm_crtc_state *old_crtc_state = NULL;
 	struct drm_crtc_state *new_crtc_state = NULL;
 	int ret;
+	dev_info(dp->dev, "[analogix_dp_bridge_atomic_disable]\n");
 
 	new_crtc = analogix_dp_get_new_crtc(dp, old_state);
 	if (!new_crtc)
@@ -1224,6 +1305,13 @@ static void analogix_dp_bridge_atomic_post_disable(struct drm_bridge *bridge,
 		DRM_ERROR("Failed to enable psr (%d)\n", ret);
 }
 
+static void analogix_dp_bridge_detach(struct drm_bridge *bridge)
+{
+	struct analogix_dp_device *dp = to_dp(bridge);
+	timer_delete_sync(&dp->hpd_timer);
+	cancel_work_sync(&dp->hpd_work);
+};
+
 static const struct drm_bridge_funcs analogix_dp_bridge_funcs = {
 	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
 	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
@@ -1234,8 +1322,10 @@ static const struct drm_bridge_funcs analogix_dp_bridge_funcs = {
 	.atomic_post_disable = analogix_dp_bridge_atomic_post_disable,
 	.atomic_check = analogix_dp_bridge_atomic_check,
 	.attach = analogix_dp_bridge_attach,
+	.detach = analogix_dp_bridge_detach,
 	.edid_read = analogix_dp_bridge_edid_read,
 	.detect = analogix_dp_bridge_detect,
+	.mode_valid = analogix_dp_mode_valid,
 };
 
 static int analogix_dp_dt_parse_pdata(struct analogix_dp_device *dp)
@@ -1256,6 +1346,11 @@ static int analogix_dp_dt_parse_pdata(struct analogix_dp_device *dp)
 	case RK3588_EDP:
 		video_info->max_link_rate = 0x14;
 		video_info->max_lane_count = 0x04;
+		/* Optional overrides, for DP alt mode support */
+		of_property_read_u32(dp_node, "rockchip,link-rate",
+				     &video_info->max_link_rate);
+		of_property_read_u32(dp_node, "rockchip,lane-count",
+				     &video_info->max_lane_count);
 		break;
 	case EXYNOS_DP:
 		/*
@@ -1278,16 +1373,7 @@ static ssize_t analogix_dpaux_transfer(struct drm_dp_aux *aux,
 	struct analogix_dp_device *dp = to_dp(aux);
 	int ret;
 
-	pm_runtime_get_sync(dp->dev);
-
-	ret = analogix_dp_detect_hpd(dp);
-	if (ret)
-		goto out;
-
 	ret = analogix_dp_transfer(dp, msg);
-out:
-	pm_runtime_mark_last_busy(dp->dev);
-	pm_runtime_put_autosuspend(dp->dev);
 
 	return ret;
 }
@@ -1295,21 +1381,16 @@ out:
 static int analogix_dpaux_wait_hpd_asserted(struct drm_dp_aux *aux, unsigned long wait_us)
 {
 	struct analogix_dp_device *dp = to_dp(aux);
-	int val;
-	int ret;
 
-	if (dp->force_hpd)
-		return 0;
-
-	pm_runtime_get_sync(dp->dev);
-
-	ret = readx_poll_timeout(analogix_dp_get_plug_in_status, dp, val, !val,
-				 wait_us / 100, wait_us);
-
-	pm_runtime_mark_last_busy(dp->dev);
-	pm_runtime_put_autosuspend(dp->dev);
-
-	return ret;
+	for (int i=0; i<5; i++) {
+		msleep(100);
+		dev_info(dp->dev,
+		       "[analogix_dpaux_wait_hpd_asserted] hpd_state: %d\n",
+		       dp->hpd_state);
+		if (dp->hpd_state) return 0;
+	}
+	// TODO should we return 1?
+	return 0;
 }
 
 struct analogix_dp_device *
@@ -1371,6 +1452,7 @@ analogix_dp_probe(struct device *dev, struct analogix_dp_plat_data *plat_data)
 		return ERR_CAST(dp->reg_base);
 
 	dp->force_hpd = of_property_read_bool(dev->of_node, "force-hpd");
+	dev_info(dev, "force-hpd: %d\n", dp->force_hpd);
 
 	/* Try two different names */
 	dp->hpd_gpiod = devm_gpiod_get_optional(dev, "hpd", GPIOD_IN);
@@ -1378,25 +1460,24 @@ analogix_dp_probe(struct device *dev, struct analogix_dp_plat_data *plat_data)
 		dp->hpd_gpiod = devm_gpiod_get_optional(dev, "samsung,hpd",
 							GPIOD_IN);
 	if (IS_ERR(dp->hpd_gpiod)) {
-		dev_err(dev, "error getting HDP GPIO: %ld\n",
+		dev_err(dev, "error getting HPD GPIO: %ld\n",
 			PTR_ERR(dp->hpd_gpiod));
 		return ERR_CAST(dp->hpd_gpiod);
 	}
 
 	if (dp->hpd_gpiod) {
-		/*
-		 * Set up the hotplug GPIO from the device tree as an interrupt.
-		 * Simply specifying a different interrupt in the device tree
-		 * doesn't work since we handle hotplug rather differently when
-		 * using a GPIO.  We also need the actual GPIO specifier so
-		 * that we can get the current state of the GPIO.
-		 */
-		dp->irq = gpiod_to_irq(dp->hpd_gpiod);
-		irq_flags = IRQF_TRIGGER_RISING | IRQF_TRIGGER_FALLING | IRQF_NO_AUTOEN;
-	} else {
-		dp->irq = platform_get_irq(pdev, 0);
-		irq_flags = IRQF_NO_AUTOEN;
+		dev_info(dev, "HPD GPIO got. initial state: %d\n", gpiod_get_value(dp->hpd_gpiod));
 	}
+	if (dp->force_hpd) {
+		dp->hpd_state = false;
+		dp->hpd_low_state_seen = true;
+	} else {
+		dp->hpd_state = gpiod_get_value(dp->hpd_gpiod);
+		dp->hpd_low_state_seen = false;
+	}
+	// TODO: test if this IRQ is unnecessary now with GPIO HPD
+	dp->irq = platform_get_irq(pdev, 0);
+	irq_flags = IRQF_NO_AUTOEN;
 
 	if (dp->irq == -ENXIO) {
 		dev_err(&pdev->dev, "failed to get irq\n");
@@ -1418,8 +1499,9 @@ analogix_dp_probe(struct device *dev, struct analogix_dp_plat_data *plat_data)
 	dp->aux.dev = dp->dev;
 	drm_dp_aux_init(&dp->aux);
 
-	pm_runtime_use_autosuspend(dp->dev);
-	pm_runtime_set_autosuspend_delay(dp->dev, 100);
+	// TODO test
+	//pm_runtime_use_autosuspend(dp->dev);
+	//pm_runtime_set_autosuspend_delay(dp->dev, 100);
 	ret = devm_pm_runtime_enable(dp->dev);
 	if (ret)
 		return ERR_PTR(ret);
@@ -1430,6 +1512,11 @@ EXPORT_SYMBOL_GPL(analogix_dp_probe);
 
 int analogix_dp_suspend(struct analogix_dp_device *dp)
 {
+	// TODO test if skiping this is still necessary. was previously
+	// required to keep the display working after re-hotplugging
+	dev_info(dp->dev, "[analogix_dp_suspend] (skip)\n");
+	return 0;
+
 	phy_power_off(dp->phy);
 
 	if (dp->plat_data->power_off)
@@ -1443,6 +1530,7 @@ EXPORT_SYMBOL_GPL(analogix_dp_suspend);
 
 int analogix_dp_resume(struct analogix_dp_device *dp)
 {
+	dev_info(dp->dev, "[analogix_dp_resume]\n");
 	int ret;
 
 	ret = clk_prepare_enable(dp->clock);
@@ -1482,6 +1570,10 @@ int analogix_dp_bind(struct analogix_dp_device *dp, struct drm_device *drm_dev)
 	bridge->ops = DRM_BRIDGE_OP_EDID | DRM_BRIDGE_OP_DETECT;
 	bridge->of_node = dp->dev->of_node;
 	bridge->type = DRM_MODE_CONNECTOR_eDP;
+	if (!dp->force_hpd) {
+		bridge->type = DRM_MODE_CONNECTOR_DisplayPort;
+	}
+
 	ret = devm_drm_bridge_add(dp->dev, &dp->bridge);
 	if (ret)
 		goto err_unregister_aux;
@@ -1500,6 +1592,13 @@ int analogix_dp_bind(struct analogix_dp_device *dp, struct drm_device *drm_dev)
 		DRM_ERROR("failed to create bridge (%d)\n", ret);
 		goto err_unregister_aux;
 	}
+
+	/* GPIO-based HPD interrupt seems broken on RK3588,
+	 * so set up a polling timer instead */
+	INIT_WORK(&dp->hpd_work, analogix_dp_hpd_work);
+	timer_setup(&dp->hpd_timer, analogix_dp_hpd_timer_cb, TIMER_DEFERRABLE);
+	mod_timer(&dp->hpd_timer,
+		  jiffies + msecs_to_jiffies(HPD_POLL_MS));
 
 	return 0;
 
@@ -1562,6 +1661,7 @@ EXPORT_SYMBOL_GPL(analogix_dp_aux_to_plat_data);
 
 struct drm_dp_aux *analogix_dp_get_aux(struct analogix_dp_device *dp)
 {
+	dev_info(dp->dev, "[analogix_dp_get_aux] %p powered_down: %d\n", &dp->aux, dp->aux.powered_down);
 	return &dp->aux;
 }
 EXPORT_SYMBOL_GPL(analogix_dp_get_aux);
