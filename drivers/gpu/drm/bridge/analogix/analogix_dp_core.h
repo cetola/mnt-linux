@@ -170,7 +170,6 @@ struct analogix_dp_device {
 	bool			force_hpd;
 	bool			fast_train_enable;
 	bool			psr_supported;
-	struct drm_connector    *connector;
 	bool			hpd_state;
 	bool			hpd_low_state_seen;
 	struct timer_list	hpd_timer;
