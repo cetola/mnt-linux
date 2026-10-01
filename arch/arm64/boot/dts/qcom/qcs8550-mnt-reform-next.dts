@@ -642,9 +642,7 @@
 		compatible = "ti,tlv320aic3100";
 		reg = <0x18>;
 		ai31xx-micbias-vg = <2>;
-		#sound-dai-cells = <0>;
-		clocks = <&q6prmcc LPASS_CLK_ID_PRI_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
-		clock-names = "mclk";
+		#sound-dai-cells = <1>;
 
 		HPVDD-supply = <&main_3v3>;
 		SPRVDD-supply = <&vin_5v0>;
@@ -699,9 +697,11 @@
 		num-chipselects = <1>;
 
 		spidev@0 {
-			compatible = "mntre,lpc11u24";
+			compatible = "mntre,system-controller";
 			spi-max-frequency = <1000000>;
 			reg = <0>;
+			gpio-controller;
+			#gpio-cells = <2>;
 		};
 	};
 
@@ -812,10 +812,8 @@
 			power-supply = <&main_3v3>;
 			no-hpd;
 			//backlight = <&backlight>;
-			// hpd-gpios = <&tlmm 47 GPIO_ACTIVE_HIGH>;
+			//hpd-gpios = <&tlmm 47 GPIO_ACTIVE_HIGH>;
 
-			/*pinctrl-names = "default";
-			pinctrl-0 = <&backlight_enable>, <&bl_pwm>;*/
 			status = "okay";
 
 			port {
@@ -1142,7 +1140,6 @@ gpio set soc4
 			function = "i2s0_data1";
 			drive-strength = <0x08>;
 			bias-disable;
-			output-high;
 		};
 
 		ws-pins {
