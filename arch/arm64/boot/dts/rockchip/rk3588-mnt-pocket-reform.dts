@@ -215,11 +215,6 @@
 	mem-supply = <&vdd_cpu_lit_mem_s0>;
 };
 
-/*&display_subsystem {
-	clocks = <&hdptxphy0>, <&hdptxphy1>;
-	clock-names = "pll_hdmiphy0", "pll_hdmiphy1";
-};*/
-
 &gmac0 {
 	clock_in_out = "output";
 	phy-handle = <&rgmii_phy>;
@@ -256,7 +251,6 @@
 
 /* internal eDP/HDMI connector, can feed USB-C DP Alt Mode
    on MNT Pocket Reform Mainboard 2.0.
-   disabled for now until detection/hotplug is more reliable.
 */
 &edp0 {
 	// TODO enable-gpios not actually working! HDMI0_TX_ON (pulldowns)
@@ -1050,21 +1044,9 @@
 	status = "okay";
 };
 
-/*&usbdp_phy0_dp {
-	status = "okay";
-};
-
-&usbdp_phy0_u3 {
-	status = "okay";
-};*/
-
 &usbdp_phy1 {
 	status = "okay";
 };
-
-/*&usbdp_phy1_u3 {
-	status = "okay";
-};*/
 
 &usb_host0_xhci {
 	dr_mode = "host";
