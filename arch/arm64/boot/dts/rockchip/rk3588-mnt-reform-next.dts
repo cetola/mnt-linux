@@ -211,11 +211,6 @@
 	mem-supply = <&vdd_cpu_lit_mem_s0>;
 };
 
-&display_subsystem {
-	clocks = <&hdptxphy1>;
-	clock-names = "pll_hdmiphy1";
-};
-
 &gmac0 {
 	clock_in_out = "output";
 	phy-handle = <&rgmii_phy>;
@@ -275,8 +270,8 @@
 };
 
 &edp0_in {
-	edp0_in_vp2: endpoint {
-		remote-endpoint = <&vp2_out_edp0>;
+	edp0_in_vp0: endpoint {
+		remote-endpoint = <&vp0_out_edp0>;
 	};
 };
 
@@ -311,8 +306,8 @@
 };
 
 &hdmi1_in {
-	hdmi1_in_vp0: endpoint {
-		remote-endpoint = <&vp0_out_hdmi1>;
+	hdmi1_in_vp1: endpoint {
+		remote-endpoint = <&vp1_out_hdmi1>;
 	};
 };
 
@@ -1065,21 +1060,9 @@
 	status = "okay";
 };
 
-/*&usbdp_phy0_dp {
-	status = "okay";
-};
-
-&usbdp_phy0_u3 {
-	status = "okay";
-};*/
-
 &usbdp_phy1 {
 	status = "okay";
 };
-
-/*&usbdp_phy1_u3 {
-	status = "okay";
-};*/
 
 &usb_host0_xhci {
 	dr_mode = "host";
@@ -1096,22 +1079,21 @@
 };
 
 &vop {
-	// see also https://github.com/torvalds/linux/commit/53862b991e79d8816d5ff54b5954d6a0fe1dcd4c
 	assigned-clocks = <&cru DCLK_VOP2_SRC>;
 	assigned-clock-parents = <&cru PLL_V0PLL>;
 	status = "okay";
 };
 
-&vp0 {
-	vp0_out_hdmi1: endpoint@ROCKCHIP_VOP2_EP_HDMI1 {
+&vp1 {
+	vp1_out_hdmi1: endpoint@ROCKCHIP_VOP2_EP_HDMI1 {
 		reg = <ROCKCHIP_VOP2_EP_HDMI1>;
-		remote-endpoint = <&hdmi1_in_vp0>;
+		remote-endpoint = <&hdmi1_in_vp1>;
 	};
 };
 
-&vp2 {
-	vp2_out_edp0: endpoint@ROCKCHIP_VOP2_EP_EDP0 {
+&vp0 {
+	vp0_out_edp0: endpoint@ROCKCHIP_VOP2_EP_EDP0 {
 		reg = <ROCKCHIP_VOP2_EP_EDP0>;
-		remote-endpoint = <&edp0_in_vp2>;
+		remote-endpoint = <&edp0_in_vp0>;
 	};
 };
