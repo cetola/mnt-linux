@@ -162,7 +162,6 @@
 	status = "okay";
 };
 
-/* PWM for display backlight */
 &pm8550_pwm {
 	status = "okay";
 };
