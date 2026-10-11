@@ -349,7 +349,8 @@ static void cdns_dp_bridge_mode_set(struct drm_bridge *bridge,
 	mhdp->force_mode_set = false;
 }
 
-static void cdn_dp_bridge_enable(struct drm_bridge *bridge)
+static void cdn_dp_bridge_enable(struct drm_bridge *bridge,
+				 struct drm_atomic_commit *commit)
 {
 	struct cdns_mhdp_device *mhdp = bridge->driver_private;
 	int ret;
@@ -370,7 +371,8 @@ static void cdn_dp_bridge_enable(struct drm_bridge *bridge)
 	}
 }
 
-static void cdn_dp_bridge_disable(struct drm_bridge *bridge)
+static void cdn_dp_bridge_disable(struct drm_bridge *bridge,
+				  struct drm_atomic_commit *commit)
 {
 	struct cdns_mhdp_device *mhdp = bridge->driver_private;
 
@@ -378,9 +380,12 @@ static void cdn_dp_bridge_disable(struct drm_bridge *bridge)
 }
 
 static const struct drm_bridge_funcs cdns_dp_bridge_funcs = {
+	.atomic_create_state = drm_atomic_helper_bridge_create_state,
+	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
+	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
 	.attach = cdns_dp_bridge_attach,
-	.enable = cdn_dp_bridge_enable,
-	.disable = cdn_dp_bridge_disable,
+	.atomic_enable = cdn_dp_bridge_enable,
+	.atomic_disable = cdn_dp_bridge_disable,
 	.mode_set = cdns_dp_bridge_mode_set,
 	.mode_valid = cdns_dp_bridge_mode_valid,
 };
