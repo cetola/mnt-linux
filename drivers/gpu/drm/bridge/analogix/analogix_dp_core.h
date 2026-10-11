@@ -174,7 +174,6 @@ struct analogix_dp_device {
 	bool			hpd_low_state_seen;
 	struct timer_list	hpd_timer;
 	struct work_struct	hpd_work;
-	u8 dpcd[DP_RECEIVER_CAP_SIZE];
 
 	u8 dpcd[DP_RECEIVER_CAP_SIZE];
 
