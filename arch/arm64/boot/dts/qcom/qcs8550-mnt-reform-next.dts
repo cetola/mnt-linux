@@ -753,6 +753,7 @@
 };
 
 &ipa {
+	/delete-property/ memory-region;
 	status = "disabled";
 };
 
