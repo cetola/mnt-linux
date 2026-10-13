@@ -30,23 +30,6 @@
 		};
 	};
 
-	dp_con: dp-con {
-		compatible = "dp-connector";
-		label = "DP OUT";
-		type = "mini";
-		//pinctrl-0 = <&dp_hpd>;
-		//pinctrl-names = "default";
-		//hpd-gpios = <&tlmm 119 GPIO_ACTIVE_HIGH>;
-
-		status = "okay";
-
-		port {
-			dp_con_in: endpoint {
-				remote-endpoint = <&usb_dp_qmpphy_out_dp>;
-			};
-		};
-	};
-
 	hdmi-out {
 		compatible = "hdmi-connector";
 		type = "d"; /* microHDMI */
