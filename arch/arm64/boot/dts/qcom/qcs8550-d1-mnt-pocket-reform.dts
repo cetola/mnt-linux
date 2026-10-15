@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Copyright (c) 2024 Linaro Limited
+ * Copyright (c) 2026 MNT Research GmbH
+ */
+
+/dts-v1/;
+
+#include "qcs8550-mnt-quasar.dtsi"
+
+/ {
+	model = "MNT Pocket Reform with QUASAR QCS8550 Module D-1";
+	compatible = "mntre,pocket-reform-qcs8550", "mntre,quasar-qcs8550", "qcom,qcs8550", "qcom,sm8550";
+
+	dp_con: dp-con {
+		compatible = "dp-connector";
+		label = "DP OUT";
+		type = "mini";
+		//pinctrl-0 = <&dp_hpd>;
+		//pinctrl-names = "default";
+		//hpd-gpios = <&tlmm 119 GPIO_ACTIVE_HIGH>;
+
+		status = "okay";
+
+		port {
+			dp_con_in: endpoint {
+				remote-endpoint = <&usb_dp_qmpphy_out_dp>;
+			};
+		};
+	};
+
+	hdmi-out {
+		compatible = "hdmi-connector";
+		type = "d"; /* microHDMI */
+
+		port {
+			hdmi_connector_out: endpoint {
+				remote-endpoint = <&lt9611_out>;
+			};
+		};
+	};
+
+	i2cgpio0: i2c@0 {
+		compatible = "i2c-gpio";
+		sda-gpios = <&tlmm 56 (GPIO_ACTIVE_HIGH|GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&tlmm 57 (GPIO_ACTIVE_HIGH|GPIO_OPEN_DRAIN)>;
+		i2c-gpio,delay-us = <2>; /* ~100 kHz */
+
+		pinctrl-0 = <&i2cgpio0_sda>, <&i2cgpio0_scl>;
+		pinctrl-names = "default";
+
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		status = "okay";
+
+		tlv320aic3100: codec@18 {
+			compatible = "ti,tlv320aic3100";
+			reg = <0x18>;
+			ai31xx-micbias-vg = <2>;
+			#sound-dai-cells = <1>;
+
+			HPVDD-supply = <&main_3v3>;
+			SPRVDD-supply = <&vin_5v0>;
+			SPLVDD-supply = <&vin_5v0>;
+			AVDD-supply = <&main_3v3>;
+			IOVDD-supply = <&main_3v3>;
+			DVDD-supply = <&main_1v8>;
+
+			status = "okay";
+		};
+
+		rtc@68 {
+			compatible = "nxp,pcf8523";
+			reg = <0x68>;
+		};
+	};
+
+	i2cgpio1: i2c@1 {
+		compatible = "i2c-gpio";
+		sda-gpios = <&tlmm 80 (GPIO_ACTIVE_HIGH|GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&tlmm 81 (GPIO_ACTIVE_HIGH|GPIO_OPEN_DRAIN)>;
+		i2c-gpio,delay-us = <2>; /* ~100 kHz */
+		
+		pinctrl-0 = <&i2cgpio1_sda>, <&i2cgpio1_scl>;
+		pinctrl-names = "default";
+		
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
+
+	sound {
+		compatible = "qcom,sm8550-sndcard", "qcom,sm8450-sndcard";
+		model = "MNT-Quasar-8550TL";
+		pinctrl-names = "default";
+		pinctrl-0 = <&i2s_pins>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+
+		clocks = <&q6prmcc LPASS_CLK_ID_PRI_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>, <&q6prmcc LPASS_CLK_ID_MCLK_1 LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
+		clock-names = "primary-mi2s", "primary-mclk";
+		assigned-clocks = <&q6prmcc LPASS_CLK_ID_PRI_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>, <&q6prmcc LPASS_CLK_ID_MCLK_1 LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
+		assigned-clock-rates = <768000>, <12288000>;
+
+		speaker-i2s-dai-link {
+			link-name = "Primary MI2S Playback";
+
+			codec {
+				sound-dai = <&tlv320aic3100 0>;
+			};
+
+			cpu {
+				sound-dai = <&q6apmbedai PRIMARY_MI2S_RX>;
+			};
+
+			platform {
+				sound-dai = <&q6apm>;
+			};
+		};
+	};
+
+	/* spi is on pins claimed by qcom firmware on quasar rev D-1 */
+	&spi {
+		status = "disabled";
+	};
+
+	usb3_con: usb3-con {
+		compatible = "usb-a-connector";
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				usb3_con_hs_in: endpoint {
+					remote-endpoint = <&usb_1_dwc3_hs>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+
+				usb3_con_ss_in: endpoint {
+					remote-endpoint = <&usb_dp_qmpphy_out_usb>;
+				};
+			};
+		};
+	};
+};
+
+&lt9611_out {
+	remote-endpoint = <&hdmi_connector_out>;
+};
+
+&mdss_dp0 {
+	/delete-property/ #sound-dai-cells;
+	data-lanes = <0 1>;
+	
+	status = "okay";
+};
+
+&mdss_dp0_out {
+	link-frequencies = /bits/ 64 <1620000000 2700000000 5400000000>;
+	data-lanes = <0 1>;
+};
+
+&mdss_dsi0 {
+	status = "okay";
+
+	panel@0 {
+		compatible = "jdi,lt070me05000";
+		reg = <0>;
+		init-in-enable;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&mdss_dsi0_out>;
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	data-lanes = <0 1 2 3>;
+	remote-endpoint = <&panel_in>;
+};
+
+&mdss_dsi0_phy {
+	status = "okay";
+};
+
+&mdss_dsi1 {
+	status = "okay";
+};
+
+&mdss_dsi1_out {
+	status = "okay";
+};
+
+&mdss_dsi1_phy {
+	status = "okay";
+};
+
+/* Pocket Reform currenly only uses pcie0 */
+&pcie0 {
+	status = "okay";
+};
+
+&pcie0_phy {
+	status = "okay";
+};
+
+&tlmm {
+	i2cgpio0_sda: i2cgpio0-sda-state {
+		pins = "gpio56";
+		function = "gpio";
+		drive-strength = <8>;
+		output-high;
+	};
+
+	i2cgpio0_scl: i2cgpio0-scl-state {
+		pins = "gpio57";
+		function = "gpio";
+		drive-strength = <8>;
+		output-high;
+	};
+	
+	i2cgpio1_sda: i2cgpio1-sda-state {
+		pins = "gpio80";
+		function = "gpio";
+		drive-strength = <8>;
+		output-high;
+	};
+
+	i2cgpio1_scl: i2cgpio1-scl-state {
+		pins = "gpio81";
+		function = "gpio";
+		drive-strength = <8>;
+		output-high;
+	};
+};
+
+&usb_dp_qmpphy {
+	ports {
+		port@0 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			/delete-node/ endpoint;
+
+			usb_dp_qmpphy_out_dp: endpoint@0 {
+				reg = <0>;
+
+				data-lanes = <3 2>;
+				remote-endpoint = <&dp_con_in>;
+			};
+
+			usb_dp_qmpphy_out_usb: endpoint@1 {
+				reg = <1>;
+
+				data-lanes = <1 0>;
+				remote-endpoint = <&usb3_con_ss_in>;
+			};
+		};
+	};
+};
+
+&usb_1_dwc3_hs {
+	remote-endpoint = <&usb3_con_hs_in>;
+};
+
+&usb_1_dwc3_ss {
+	remote-endpoint = <&usb_dp_qmpphy_usb_ss_in>;
+};
+
+&usb_dp_qmpphy_usb_ss_in {
+	remote-endpoint = <&usb_1_dwc3_ss>;
+};
