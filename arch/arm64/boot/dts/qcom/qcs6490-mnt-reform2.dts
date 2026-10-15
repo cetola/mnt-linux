@@ -4,10 +4,9 @@
  * Copyright (c) 2026, MNT Research GmbH
  */
 
-#include "qcs6490-mnt-quasar.dtsi"
-
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/irq.h>
+#include "qcs6490-mnt-quasar.dtsi"
 
 / {
 	model = "MNT Reform 2 with QUASAR QCS6490 Module";
@@ -121,6 +120,14 @@
 	sound-dai = <&wm8960>;
 };
 
+&spi6 {
+	reform2_lpc: spidev@0 {
+		compatible = "mntre,lpc11u24";
+		spi-max-frequency = <1000000>;
+		reg = <0>;
+	};
+};
+
 &tlmm {
 	backlight_enable: backlight-enable-state {
 		pins = "gpio94";
@@ -141,6 +148,18 @@
 		function = "gpio";
 		drive-strength = <2>;
 		bias-pull-up;
+	};
+};
+
+&usb_1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	/* TI TUSB8041 super-speed */
+	hub_3_0: hub@1 {
+		compatible = "usb451,8140";
+		reg = <1>;
+		peer-hub = <&hub_2_0_som>;
 	};
 };
 
