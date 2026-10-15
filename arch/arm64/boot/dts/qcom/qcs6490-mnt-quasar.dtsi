@@ -676,21 +676,8 @@
 };
 
 &spi6 {
-	status = "okay";
 	num-cs = <1>;
-
-	mnt_sc: spidev@0 {
-		compatible = "mntre,system-controller";
-		spi-max-frequency = <1000000>;
-		reg = <0>;
-
-		gpio-controller;
-		#gpio-cells = <2>;
-
-		backlight {
-			// optional backlight populated by SC
-		};
-	};
+	status = "okay";
 };
 
 &i2c4 {
@@ -925,10 +912,11 @@
 
 	/* USB2412 2.0 hub to BT and MB_USB1 */
 	hub_2_0_som: hub@1 {
-		compatible = "usb424,2514";
-		reg = <1>;
 		#address-cells = <1>;
 		#size-cells = <0>;
+
+		compatible = "usb424,2514";
+		reg = <1>;
 		reset-gpios = <&tlmm 0 GPIO_ACTIVE_LOW>;
 		ax210-bluetooth@2 {
 			compatible = "usb8087,32";
