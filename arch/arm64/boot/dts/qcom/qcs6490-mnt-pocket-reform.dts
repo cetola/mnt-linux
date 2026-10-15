@@ -5,31 +5,9 @@
  */
 
 #include <dt-bindings/gpio/gpio.h>
-
 #include "qcs6490-mnt-quasar.dtsi"
 
 #define MNTSC_GPIO_DISP_RESET 0
-#define MNTSC_GPIO_HUB_PWR_EN 1
-#define MNTSC_GPIO_PCIE_PWR_EN 2
-#define MNTSC_GPIO_3V3_EN 3
-#define MNTSC_GPIO_USWITCH_OFF 4
-#define MNTSC_GPIO_DISP_BL_PWR_EN 5
-
-/*
-# USB layout
-
-## usb_1
-
-HS -> syscon jumper
-SS0 -> TUSB8041 (SS pins)
-SS1 -> X (DP connector on Quasar)
-
-## usb_2
-
-HS -> TUSB8041 (HS pins)
-No SS phy
-
-*/
 
 / {
 	model = "MNT Pocket Reform with QUASAR QCS6490 Module";
@@ -42,10 +20,11 @@ No SS phy
  * and connect to the HS pins on the TI TUSB8041
  */
 &hub_2_0_som {
-	#address-cells = <1>;
-	#size-cells = <0>;
 	/* TI TUSB8041 high-speed */
 	hub_2_0: hub@1 {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
 		compatible = "usb451,8142";
 		reg = <1>;
 		peer-hub = <&hub_3_0>;
@@ -72,9 +51,19 @@ No SS phy
 	};
 };
 
-&mnt_sc {
-	backlight: backlight {
-		status = "okay";
+&spi6 {
+	mnt_sc: spidev@0 {
+		compatible = "mntre,system-controller";
+		spi-max-frequency = <1000000>;
+		reg = <0>;
+
+		gpio-controller;
+		#gpio-cells = <2>;
+
+		backlight {
+			// optional backlight populated by SC
+			status = "okay";
+		};
 	};
 };
 
