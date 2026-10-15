@@ -459,13 +459,13 @@ x1p64100-microsoft-denali-el2-dtbs	:= x1p64100-microsoft-denali.dtb x1-el2.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1p64100-microsoft-denali.dtb x1p64100-microsoft-denali-el2.dtb
 
 dtb-$(CONFIG_ARCH_QCOM) += qcs6490-mnt-reform2.dtb
-
 dtb-$(CONFIG_ARCH_QCOM) += qcs6490-mnt-pocket-reform.dtb
-
 dtb-$(CONFIG_ARCH_QCOM) += qcs6490-mnt-reform-next.dtb
 
 dtb-$(CONFIG_ARCH_QCOM) += qcs8550-mnt-reform2.dtb
-
 dtb-$(CONFIG_ARCH_QCOM) += qcs8550-mnt-pocket-reform.dtb
-
 dtb-$(CONFIG_ARCH_QCOM) += qcs8550-mnt-reform-next.dtb
+
+dtb-$(CONFIG_ARCH_QCOM) += cq8750s-mnt-reform2.dtb
+dtb-$(CONFIG_ARCH_QCOM) += cq8750s-mnt-pocket-reform.dtb
+dtb-$(CONFIG_ARCH_QCOM) += cq8750s-mnt-reform-next.dtb
