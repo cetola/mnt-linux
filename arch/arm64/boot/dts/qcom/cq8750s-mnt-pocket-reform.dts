@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2026 MNT Research GmbH
+ */
+
+/dts-v1/;
+
+#include "cq8750s-mnt-quasar.dtsi"
+
+/ {
+	model = "MNT Pocket Reform with QUASAR Q-8750 Module";
+	compatible = "mntre,pocket-reform-cq8750s", "mntre,quasar-cq8750s", "qcom,sm8750";
+	chassis-type = "laptop";
+
+	dp_con: dp-con {
+		compatible = "dp-connector";
+		label = "DP OUT";
+		type = "mini";
+		status = "okay";
+
+		port {
+			dp_con_in: endpoint {
+				remote-endpoint = <&usb_dp_qmpphy_out_dp>;
+			};
+		};
+	};
+
+	hdmi-out {
+		compatible = "hdmi-connector";
+		type = "d"; /* microHDMI */
+
+		port {
+			hdmi_connector_out: endpoint {
+				remote-endpoint = <&lt9611_out>;
+			};
+		};
+	};
+
+	sound {
+		compatible = "qcom,sm8750-sndcard", "qcom,sm8450-sndcard";
+		model = "MNTQuasar8550TL";
+		pinctrl-names = "default";
+		pinctrl-0 = <&i2s_pins>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+
+		clocks = <&q6prmcc LPASS_CLK_ID_PRI_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>, <&q6prmcc LPASS_CLK_ID_MCLK_1 LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
+		clock-names = "primary-mi2s", "primary-mclk";
+		assigned-clocks = <&q6prmcc LPASS_CLK_ID_PRI_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>, <&q6prmcc LPASS_CLK_ID_MCLK_1 LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
+		assigned-clock-rates = <768000>, <12288000>;
+
+		speaker-i2s-dai-link {
+			link-name = "Primary MI2S Playback";
+
+			codec {
+				sound-dai = <&tlv320aic3100 0>;
+			};
+
+			cpu {
+				sound-dai = <&q6apmbedai PRIMARY_MI2S_RX>;
+			};
+
+			platform {
+				sound-dai = <&q6apm>;
+			};
+		};
+	};
+
+	usb3_con: usb3-con {
+		compatible = "usb-a-connector";
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				usb3_con_hs_in: endpoint {
+					remote-endpoint = <&usb_dwc3_hs>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+
+				usb3_con_ss_in: endpoint {
+					remote-endpoint = <&usb_dp_qmpphy_out_usb>;
+				};
+			};
+		};
+	};
+};
+
+/* TODO confirm bus number */
+&i2c5 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	tlv320aic3100: codec@18 {
+		compatible = "ti,tlv320aic3100";
+		reg = <0x18>;
+		ai31xx-micbias-vg = <2>;
+		#sound-dai-cells = <1>;
+
+		HPVDD-supply = <&main_3v3>;
+		SPRVDD-supply = <&vin_5v0>;
+		SPLVDD-supply = <&vin_5v0>;
+		AVDD-supply = <&main_3v3>;
+		IOVDD-supply = <&main_3v3>;
+		DVDD-supply = <&main_1v8>;
+
+		status = "okay";
+	};
+
+	rtc@68 {
+		compatible = "nxp,pcf8523";
+		reg = <0x68>;
+
+		status = "okay";
+	};
+};
+
+&lt9611_out {
+	remote-endpoint = <&hdmi_connector_out>;
+};
+
+&mdss_dp0 {
+	/delete-property/ #sound-dai-cells;
+	data-lanes = <0 1>;
+
+	status = "okay";
+};
+
+&mdss_dp0_out {
+	link-frequencies = /bits/ 64 <1620000000 2700000000 5400000000>;
+	data-lanes = <0 1>;
+};
+
+&mdss_dsi0 {
+	status = "okay";
+
+	panel@0 {
+		compatible = "jdi,lt070me05000";
+		reg = <0>;
+
+		pinctrl-0 = <&backlight_enable>;
+		pinctrl-names = "default";
+
+		/* Reset and dcdc_en are wired to syscon */
+		reset-gpios = <&mnt_sc 0 GPIO_ACTIVE_LOW>;
+		/* display v2 backlight pwm unlock virtual gpio */
+		dispv2-gpios = <&mnt_sc 8 GPIO_ACTIVE_HIGH>;
+		/* Actually backlight enable */
+		enable-gpios = <&tlmm 22 GPIO_ACTIVE_HIGH>;
+		init-in-enable;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&mdss_dsi0_out>;
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	data-lanes = <0 1 2 3>;
+	remote-endpoint = <&panel_in>;
+};
+
+&mdss_dsi0_phy {
+	status = "okay";
+};
+
+&mdss_dsi1 {
+	status = "disabled";
+};
+
+&mdss_dsi1_out {
+	status = "disabled";
+};
+
+&mdss_dsi1_phy {
+	status = "disabled";
+};
+
+&pcie0 {
+	status = "okay";
+};
+
+&pcie0_phy {
+	status = "okay";
+};
+
+&spi {
+	mnt_sc: mntsc@0 {
+		compatible = "mntre,system-controller";
+		spi-max-frequency = <1000000>;
+		reg = <0>;
+		gpio-controller;
+		#gpio-cells = <2>;
+
+		backlight {
+		};
+	};
+};
+
+&usb_dp_qmpphy {
+	ports {
+		port@0 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			/delete-node/ endpoint;
+
+			usb_dp_qmpphy_out_dp: endpoint@0 {
+				reg = <0>;
+
+				data-lanes = <3 2>;
+				remote-endpoint = <&dp_con_in>;
+			};
+
+			usb_dp_qmpphy_out_usb: endpoint@1 {
+				reg = <1>;
+
+				data-lanes = <1 0>;
+				remote-endpoint = <&usb3_con_ss_in>;
+			};
+		};
+	};
+};
+
+&usb_dwc3_hs {
+	remote-endpoint = <&usb3_con_hs_in>;
+};
+
+&usb_dwc3_ss {
+	remote-endpoint = <&usb_dp_qmpphy_usb_ss_in>;
+};
+
+&usb_dp_qmpphy_usb_ss_in {
+	remote-endpoint = <&usb_dwc3_ss>;
+};

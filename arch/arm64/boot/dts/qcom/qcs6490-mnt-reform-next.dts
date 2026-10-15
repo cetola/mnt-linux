@@ -115,7 +115,20 @@
 	sound-dai = <&tlv320aic3100>;
 };
 
-&tlmm {
+&spi6 {
+	mnt_sc: spidev@0 {
+		compatible = "mntre,system-controller";
+		spi-max-frequency = <1000000>;
+		reg = <0>;
+
+		gpio-controller;
+		#gpio-cells = <2>;
+	};
+};
+
+&usb_1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 };
 
 &usb_1_dwc3_hs {

@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2026 MNT Research GmbH
+ */
+
+/dts-v1/;
+
+#include "cq8750s-mnt-quasar.dtsi"
+
+/ {
+	model = "MNT Reform 2 with QUASAR Q-8750 Module";
+	compatible = "mntre,reform2-cq8750s", "mntre,quasar-cq8750s", "qcom,sm8750";
+	chassis-type = "laptop";
+
+	backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pm8550_pwm 3 50000 0>;
+		enable-gpios = <&tlmm 22 GPIO_ACTIVE_HIGH>;
+		brightness-levels = <0 1000>;
+		default-brightness-level = <50>;
+		num-interpolated-steps = <100>;
+		pinctrl-0 = <&backlight_enable>, <&bl_pwm>;
+		pinctrl-names = "default";
+		status = "okay";
+	};
+
+	hdmi-out {
+		compatible = "hdmi-connector";
+		type = "a";
+
+		port {
+			hdmi_connector_out: endpoint {
+				remote-endpoint = <&lt9611_out>;
+			};
+		};
+	};
+
+	sound {
+		compatible = "qcom,sm8750-sndcard", "qcom,sm8450-sndcard";
+		model = "MNTQuasar8550WM";
+		pinctrl-names = "default";
+		pinctrl-0 = <&i2s_pins>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+
+		clocks = <&q6prmcc LPASS_CLK_ID_PRI_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>, <&q6prmcc LPASS_CLK_ID_MCLK_1 LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
+		clock-names = "primary-mi2s", "primary-mclk";
+		assigned-clocks = <&q6prmcc LPASS_CLK_ID_PRI_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>, <&q6prmcc LPASS_CLK_ID_MCLK_1 LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
+		assigned-clock-rates = <768000>, <12288000>;
+
+		speaker-i2s-dai-link {
+			link-name = "Primary MI2S Playback";
+
+			codec {
+				sound-dai = <&wm8960 0>;
+			};
+
+			cpu {
+				sound-dai = <&q6apmbedai PRIMARY_MI2S_RX>;
+			};
+
+			platform {
+				sound-dai = <&q6apm>;
+			};
+		};
+	};
+};
+
+/* TODO confirm bus number */
+&i2c5 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	wm8960: codec@1a {
+		compatible = "wlf,wm8960";
+		reg = <0x1a>;
+		#sound-dai-cells = <1>;
+
+		status = "okay";
+	};
+
+	rtc@68 {
+		compatible = "nxp,pcf8523";
+		reg = <0x68>;
+
+		status = "okay";
+	};
+};
+
+&mdss_dp0 {
+	/delete-property/ #sound-dai-cells;
+	data-lanes = <0 1>;
+
+	status = "okay";
+
+	aux-bus {
+		panel: panel {
+			compatible = "edp-panel";
+			power-supply = <&main_3v3>;
+			no-hpd;
+
+			status = "okay";
+
+			port {
+				edp_panel_in: endpoint {
+					remote-endpoint = <&mdss_dp0_out>;
+				};
+			};
+		};
+	};
+
+	ports {
+		port@1 {
+			reg = <1>;
+
+			mdss_dp0_out: endpoint {
+				link-frequencies = /bits/ 64 <1620000000 2700000000 5400000000>;
+				remote-endpoint = <&edp_panel_in>;
+			};
+		};
+	};
+};
+
+&mdss_dsi1 {
+	status = "disabled";
+};
+
+&mdss_dsi1_out {
+	status = "disabled";
+};
+
+&mdss_dsi1_phy {
+	status = "disabled";
+};
+
+&pcie0 {
+	status = "okay";
+};
+
+&pcie0_phy {
+	status = "okay";
+};
+
+/* PWM for display backlight */
+&pm8550_pwm {
+	status = "okay";
+};
+
+&spi {
+	reform2_lpc: spidev@0 {
+		compatible = "mntre,lpc11u24";
+		spi-max-frequency = <1000000>;
+		reg = <0>;
+	};
+};
+
+&usb_dp_qmpphy {
+	ports {
+		port@2 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			/delete-node/ endpoint;
+		};
+	};
+};
