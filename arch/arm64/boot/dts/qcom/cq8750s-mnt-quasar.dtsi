@@ -8,16 +8,51 @@
 #include <dt-bindings/leds/common.h>
 #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
 #include "sm8750.dtsi"
-#include "pm8010.dtsi"
+#include "pm8010.dtsi" /* c,d */
 #include "pm8550.dtsi"
 #define PMK8550VE_SID 8
-#include "pm8550ve.dtsi"
-#include "pm8550vs.dtsi"
-#include "pmd8028.dtsi"
-#include "pmih0108.dtsi"
-#include "pmk8550.dtsi"
-#include "pmr735d_a.dtsi"
-#include "sm8750-pmics.dtsi"
+#include "pm8550ve.dtsi" /* 8 */
+//#include "pm8550vs.dtsi" /* 2,3,4,6 all disabled */
+#include "pmd8028.dtsi" /* 4 */
+#include "pmih0108.dtsi" /* 7 */
+#include "pmk8550.dtsi" /* 0 */
+#include "pmr735d_a.dtsi" /* a */
+#include "sm8750-pmics.dtsi" /* 3,5,6,9 */
+
+/* FIXME: doesn't work in uboot. does it exist? */
+&pmr735d_k_gpios {
+	status = "disabled";
+};
+
+&soc {
+	/delete-node/ remoteproc@4080000;
+	/delete-node/ video-codec@aa00000;
+};
+
+&cpu0 {
+	capacity-dmips-mhz = <1792>;
+};
+&cpu1 {
+	capacity-dmips-mhz = <1792>;
+};
+&cpu2 {
+	capacity-dmips-mhz = <1792>;
+};
+&cpu3 {
+	capacity-dmips-mhz = <1792>;
+};
+&cpu4 {
+	capacity-dmips-mhz = <1792>;
+};
+&cpu5 {
+	capacity-dmips-mhz = <1792>;
+};
+&cpu6 {
+	capacity-dmips-mhz = <1894>;
+};
+&cpu7 {
+	capacity-dmips-mhz = <1894>;
+};
 
 / {
 	aliases {
@@ -26,6 +61,47 @@
 
 	chosen {
 		stdout-path = "serial0:115200n8";
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/delete-node/ trust-ui-vm@f3800000;
+		/delete-node/ oem-vm@f7c00000;
+
+		ta_tags_mem {
+			no-map;
+			reg = <0x0 0xd8600000 0x0 0xb1b0000>;
+		};
+
+		reserved2_mem {
+			no-map;
+			reg = <0x0 0xe37b0000 0x0 0x1900000>;
+		};
+
+		hyp_tags_mem {
+			no-map;
+			reg = <0x0 0x81400000 0x0 0x560000>;
+		};
+
+		hyp_mem_database {
+			no-map;
+			reg = <0x0 0x825a0000 0x0 0x60000>;
+		};
+
+		// from tcom sun.dtsi
+		lost_reg_mem {
+			no-map;
+			reg = <0x0 0x9b09c000 0x0 0x4000>;
+		};
+
+		// from tcom sun.dtsi
+		lost_reg_mem2 {
+			no-map;
+			reg = <0x0 0x9eb80000 0x0 0x80000>;
+		};
 	};
 
 	clocks {
@@ -473,6 +549,7 @@
 		vdd-l3-supply = <&vreg_s7i_1p2>;
 		vdd-s1-supply = <&vph_pwr>;
 		vdd-s3-supply = <&vph_pwr>;
+		vdd-s4-supply = <&vph_pwr>; /* FIXME was missing? */
 
 		qcom,pmic-id = "g";
 
@@ -643,6 +720,8 @@
 		vdd-l6-supply = <&vreg_bob1>;
 		vdd-l7-supply = <&vreg_bob1>;
 
+		/* TODO: qcom-rpmh-regulator 16500000.rsc:regulators-6: ldo1: could not find RPMh address for resource ldom1 */
+
 		vreg_l1m_1p1: ldo1 {
 			regulator-name = "vreg_l1m_1p1";
 			regulator-min-microvolt = <1104000>;
@@ -709,6 +788,8 @@
 		vdd-l6-supply = <&vreg_bob2>;
 		vdd-l7-supply = <&vreg_bob1>;
 
+		/* TODO: qcom-rpmh-regulator 16500000.rsc:regulators-7: ldo1: could not find RPMh address for resource ldom1 */
+
 		vreg_l1n_1p1: ldo1 {
 			regulator-name = "vreg_l1n_1p1";
 			regulator-min-microvolt = <1104000>;
@@ -766,48 +847,66 @@
 	};
 };
 
-/* QUP2_SE7 (i2c15) / gpio52/53 in tcom docs */
-/* TODO: QUP1_SE5 in sm8750.dtsi !? */
-&i2c5 {
-	clock-frequency = <400000>;
-	status = "okay";
+/* QUP2_SE7 (i2c15) / gpio28/29 in tcom docs */
+/ {
+	i2cgpio0: i2c@0 {
+		compatible = "i2c-gpio";
+		sda-gpios = <&tlmm 28 (GPIO_ACTIVE_HIGH|GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&tlmm 29 (GPIO_ACTIVE_HIGH|GPIO_OPEN_DRAIN)>;
+		i2c-gpio,delay-us = <2>; /* ~100 kHz */
 
-	lt9611_codec: hdmi-bridge@2f {
-		compatible = "lontium,lt9611uxc";
-		reg = <0x2f>;
-
-		interrupts-extended = <&tlmm 91 IRQ_TYPE_EDGE_FALLING>;
-		reset-gpios = <&tlmm 92 GPIO_ACTIVE_HIGH>;
-
-		vdd-supply = <&main_1v2>;
-		vcc-supply = <&main_3v3>;
-
-		pinctrl-0 = <&lt9611_irq_pin>, <&lt9611_rst_pin>;
+		pinctrl-0 = <&i2cgpio0_sda>, <&i2cgpio0_scl>;
 		pinctrl-names = "default";
+
+		#address-cells = <1>;
+		#size-cells = <0>;
 
 		status = "okay";
 
-		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
+		lt9611_codec: hdmi-bridge@2f {
+			compatible = "lontium,lt9611uxc";
+			reg = <0x2f>;
 
-			port@0 {
-				reg = <0>;
+			interrupts-extended = <&tlmm 91 IRQ_TYPE_EDGE_FALLING>;
+			reset-gpios = <&tlmm 92 GPIO_ACTIVE_HIGH>;
 
-				lt9611_a: endpoint {
-					remote-endpoint = <&mdss_dsi1_out>;
+			vdd-supply = <&main_1v2>;
+			vcc-supply = <&main_3v3>;
+
+			pinctrl-0 = <&lt9611_irq_pin>, <&lt9611_rst_pin>;
+			pinctrl-names = "default";
+
+			status = "okay";
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+
+					lt9611_a: endpoint {
+						remote-endpoint = <&mdss_dsi1_out>;
+					};
 				};
-			};
 
-			port@2 {
-				reg = <2>;
+				port@2 {
+					reg = <2>;
 
-				lt9611_out: endpoint {
-					remote-endpoint = <&hdmi_connector_out>;
+					lt9611_out: endpoint {
+						remote-endpoint = <&hdmi_connector_out>;
+					};
 				};
 			};
 		};
 	};
+};
+
+&remoteproc_adsp {
+	firmware-name = "qcom/sm8750/adsp.mbn",
+			"qcom/sm8750/adsp_dtb.mbn";
+
+	status = "okay";
 };
 
 &lpass_vamacro {
@@ -822,14 +921,6 @@
 	status = "disabled";
 };
 
-&lpass_txmacro {
-	status = "disabled";
-};
-
-&lpass_rxmacro {
-	status = "disabled";
-};
-
 &gpi_dma1 {
 	status = "okay";
 };
@@ -838,14 +929,13 @@
 	status = "okay";
 };
 
-/* TODO: pull in https://lists.freedesktop.org/archives/dri-devel/2026-August/587659.html for GPU */
-
-/*&gpu {
+&gpu {
 	status = "okay";
+};
 
-	zap-shader {
-	};
-};*/
+&gpu_zap_shader {
+	firmware-name = "qcom/sm8750/gen80000_zap.mbn";
+};
 
 &mdss {
 	status = "okay";
@@ -881,42 +971,32 @@
 	pinctrl-0 = <&pcie0_default_state>;
 	pinctrl-names = "default";
 
+	perst-gpios = <&tlmm 102 GPIO_ACTIVE_LOW>;
+
 	/* tested with some SSDs and Intel ARC A750 GPU */
 
-	/* TODO confirm sm8750 */
-	iommu-map = <0x0 &apps_smmu 0x1480 0x0 0x1>,
-	<0x100 &apps_smmu 0x1481 0x0 0x1>,
-	<0x200 &apps_smmu 0x1482 0x0 0x1>,
-	<0x208 &apps_smmu 0x1483 0x0 0x1>,
-	<0x220 &apps_smmu 0x1484 0x0 0x1>,
-	<0x300 &apps_smmu 0x1485 0x0 0x1>,
-	<0x400 &apps_smmu 0x1486 0x0 0x1>;
-
-	/* apparently there is an additional 64-bit BAR range at 0x400000000,
-	   the length isn't fully confirmed though (copied from 8750). */
-	
-	ranges = <0x01000000 0x0 0x00000000 0x0 0x40200000 0x0 0x100000>,
-	<0x02000000 0x0 0x40300000 0x0 0x40300000 0x0 0x1fd00000>,
-	<0x03000000 0x4 0x00000000 0x4 0x00000000 0x3 0x00000000>;
+	iommu-map = <0x0 &apps_smmu 0x1400 0x0 0x1>,
+	<0x100 &apps_smmu 0x1401 0x0 0x1>,
+	<0x200 &apps_smmu 0x1402 0x0 0x1>,
+	<0x208 &apps_smmu 0x1403 0x0 0x1>,
+	<0x220 &apps_smmu 0x1404 0x0 0x1>,
+	<0x300 &apps_smmu 0x1405 0x0 0x1>,
+	<0x400 &apps_smmu 0x1406 0x0 0x1>;
 
 	/delete-property/ msi-map;
 
-	status = "okay";
+	status = "disabled";
 };
 
 &pcie0_phy {
 	vdda-phy-supply = <&vreg_l1f_0p88>;
 	vdda-pll-supply = <&vreg_l3g_1p2>;
 
-	status = "okay";
+	status = "disabled";
 };
 
-&pcieport0 {
-	reset-gpios = <&tlmm 102 GPIO_ACTIVE_LOW>;
-};
-
-&pm8550_gpios {
-	/* note: pm8550-gpio5 in uboot */
+/*&pm8550_gpios {
+	// note: pm8550-gpio5 in uboot
 	volume_up_n: volume-up-n-state {
 		pins = "gpio6";
 		function = "normal";
@@ -925,8 +1005,8 @@
 		input-enable;
 	};
 
-	/* pm8550-gpio7 */
-	/* note: the pwm only works when the gpio is set to low */
+	// pm8550-gpio7
+	// note: the pwm only works when the gpio is set to low
 	bl_pwm: bl-pwm-state {
 		pins = "gpio8";
 		function = "func1";
@@ -935,7 +1015,7 @@
 		output-low;
 		bias-disable;
 	};
-};
+};*/
 
 &pmih0108_eusb2_repeater {
 	/* TODO confirm */
@@ -968,22 +1048,13 @@
 	firmware-name = "qcom/sm8750/qupv3fw.elf";
 };
 
-&remoteproc_adsp {
-	firmware-name = "qcom/sm8750/adsp.mbn", "qcom/sm8750/adsp_dtb.mbn";
-	status = "okay";
-};
-
-/* note: compute DSP, currently not required. needs firmware. */
-&remoteproc_cdsp {
-	firmware-name = "qcom/sm8750/cdsp.mbn", "qcom/sm8750/cdsp_dtb.mbn";
-	status = "disabled";
-};
-
 &sdhc_2 {
 	cd-gpios = <&tlmm 55 GPIO_ACTIVE_LOW>;
 
-	pinctrl-0 = <&sdc2_default>, <&sdc2_card_det_n>;
-	pinctrl-1 = <&sdc2_sleep>, <&sdc2_card_det_n>;
+	/*pinctrl-0 = <&sdc2_default>, <&sdc2_card_det_n>;
+	pinctrl-1 = <&sdc2_sleep>, <&sdc2_card_det_n>;*/
+	pinctrl-0 = <&sdc2_default>;
+	pinctrl-1 = <&sdc2_sleep>;
 	pinctrl-names = "default", "sleep";
 
 	vmmc-supply = <&vreg_l9b_2p9>;
@@ -1000,7 +1071,8 @@
 	sd-uhs-sdr50;
 	sd-uhs-ddr50;
 
-	status = "okay";
+	/* FIXME > Internal clock never stabilised. */
+	status = "disabled";
 };
 
 &tlmm {
@@ -1059,6 +1131,20 @@
 		drive-strength = <2>;
 		bias-pull-down;
 		input-enable;
+	};
+
+	i2cgpio0_sda: i2cgpio0-sda-state {
+		pins = "gpio28";
+		function = "gpio";
+		drive-strength = <8>;
+		output-high;
+	};
+
+	i2cgpio0_scl: i2cgpio0-scl-state {
+		pins = "gpio29";
+		function = "gpio";
+		drive-strength = <8>;
+		output-high;
 	};
 
 	i2s_pins: i2s0-default-state {
@@ -1176,4 +1262,12 @@
 			/delete-node/ endpoint;
 		};
 	};
+};
+
+&lpass_rxmacro {
+	status = "disabled";
+};
+
+&lpass_txmacro {
+	status = "disabled";
 };
