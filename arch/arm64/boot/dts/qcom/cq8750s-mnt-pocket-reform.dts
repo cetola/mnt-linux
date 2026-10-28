@@ -94,11 +94,7 @@
 	};
 };
 
-/* TODO confirm bus number */
-&i2c5 {
-	clock-frequency = <400000>;
-	status = "okay";
-
+&i2cgpio0 {
 	tlv320aic3100: codec@18 {
 		compatible = "ti,tlv320aic3100";
 		reg = <0x18>;
