@@ -190,13 +190,5 @@
 				remote-endpoint = <&usb3_con_ss_in>;
 			};
 		};
-
-		/*port@2 {
-			// FIXME
-			// mdss_dp connection
-			status = "disabled";
-		};*/
 	};
 };
-
-
