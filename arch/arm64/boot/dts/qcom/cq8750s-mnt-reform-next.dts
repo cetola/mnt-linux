@@ -20,8 +20,8 @@
 		brightness-levels = <0 1000>;
 		default-brightness-level = <50>;
 		num-interpolated-steps = <100>;
-		pinctrl-0 = <&backlight_enable>, <&bl_pwm>;
-		pinctrl-names = "default";
+		//pinctrl-0 = <&backlight_enable>, <&bl_pwm>;
+		//pinctrl-names = "default";
 		status = "okay";
 	};
 
@@ -38,7 +38,7 @@
 
 	sound {
 		compatible = "qcom,sm8750-sndcard", "qcom,sm8450-sndcard";
-		model = "MNTQuasar8550TL";
+		model = "MNTQuasar8550WM";
 		pinctrl-names = "default";
 		pinctrl-0 = <&i2s_pins>;
 		#address-cells = <1>;
@@ -47,6 +47,7 @@
 
 		clocks = <&q6prmcc LPASS_CLK_ID_PRI_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>, <&q6prmcc LPASS_CLK_ID_MCLK_1 LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
 		clock-names = "primary-mi2s", "primary-mclk";
+
 		assigned-clocks = <&q6prmcc LPASS_CLK_ID_PRI_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>, <&q6prmcc LPASS_CLK_ID_MCLK_1 LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
 		assigned-clock-rates = <768000>, <12288000>;
 
@@ -68,11 +69,7 @@
 	};
 };
 
-/* TODO confirm bus number */
-&i2c5 {
-	clock-frequency = <400000>;
-	status = "okay";
-
+&i2cgpio0 {
 	tlv320aic3100: codec@18 {
 		compatible = "ti,tlv320aic3100";
 		reg = <0x18>;
@@ -86,7 +83,7 @@
 		IOVDD-supply = <&main_3v3>;
 		DVDD-supply = <&main_1v8>;
 
-		status = "okay";
+		status = "disabled";
 	};
 
 	rtc@68 {
@@ -136,15 +133,15 @@
 };
 
 &mdss_dsi1 {
-	status = "disabled";
+	status = "okay";
 };
 
 &mdss_dsi1_out {
-	status = "disabled";
+	status = "okay";
 };
 
 &mdss_dsi1_phy {
-	status = "disabled";
+	status = "okay";
 };
 
 &pcie0 {
