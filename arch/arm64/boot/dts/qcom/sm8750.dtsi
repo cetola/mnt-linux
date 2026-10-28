@@ -2247,14 +2247,6 @@
 					opp-supported-hw = <0x1f>;
 				};
 
-				opp-607000000 {
-					opp-hz = /bits/ 64 <607000000>;
-					opp-level = <RPMH_REGULATOR_LEVEL_SVS>;
-					opp-peak-kBps = <8171875>;
-					qcom,opp-acd-level = <0xa82e5ffd>;
-					opp-supported-hw = <0x1f>;
-				};
-
 				opp-660000000 {
 					opp-hz = /bits/ 64 <660000000>;
 					opp-level = <RPMH_REGULATOR_LEVEL_SVS_L0>;
