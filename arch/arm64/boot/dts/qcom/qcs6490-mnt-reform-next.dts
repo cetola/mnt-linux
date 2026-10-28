@@ -25,7 +25,7 @@
 		status = "okay";
 	};
 
-	/* TODO not accurate, dummy port for qmpphy's USB portion */
+	/* NOTE: not accurate, dummy port for qmpphy's USB portion */
 	usb3_con: usb3_con {
 		compatible = "usb-a-connector";
 
@@ -157,12 +157,6 @@
 				remote-endpoint = <&usb3_con_ss_in>;
 			};
 		};
-
-		/*port@2 {
-			// FIXME
-			// mdss_dp connection
-			status = "disabled";
-		};*/
 	};
 };
 

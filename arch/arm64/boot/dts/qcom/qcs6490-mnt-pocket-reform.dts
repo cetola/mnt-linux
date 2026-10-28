@@ -28,8 +28,6 @@
 		compatible = "usb451,8142";
 		reg = <1>;
 		peer-hub = <&hub_3_0>;
-
-		// reset-gpios = <&tlmm 0 GPIO_ACTIVE_LOW>;
 	};
 };
 
@@ -78,7 +76,6 @@
 		compatible = "jdi,lt070me05000";
 		reg = <0>;
 
-		/* CHECK: not sure if DSI controller is alive in .prepare on qcom */
 		init-in-enable;
 
 		/* Reset and dcdc_en are wired to syscon */
@@ -140,7 +137,3 @@
 	};
 };
 
-/* FIXME: this port should connect to the hub somehow? */
-// &usb_1_dwc3_hs {
-// 	remote-endpoint = <&usb3_con_hs_in>;
-// };
