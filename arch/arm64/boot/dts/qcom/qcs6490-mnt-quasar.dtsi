@@ -10,6 +10,7 @@
 #define PM7250B_SID 8
 #define PM7250B_SID1 9
 
+#include <dt-bindings/gpio/mntre,system-controller.h>
 #include <dt-bindings/iio/qcom,spmi-adc7-pmk8350.h>
 #include <dt-bindings/iio/qcom,spmi-adc7-pm7325.h>
 #include <dt-bindings/leds/common.h>
@@ -1033,14 +1034,7 @@
 	/*lt9611_irq_pin: lt9611-irq-state {
 		pins = "gpio90";
 		function = "gpio";
-		drive-strength = <2>;
-		bias-disable;
-	};
-
-	lt9611_rst_pin: lt9611-rst-state {
-		pins = "gpio86";
-		function = "gpio";
-		drive-strength = <16>;
+		drive-strength = <8>;
 		output-high;
 		bias-disable;
 	};*/
@@ -1063,21 +1057,6 @@
 
 	pcie0_wake_n: pcie0-wake-n-state {
 		pins = "gpio89";
-		function = "gpio";
-		drive-strength = <2>;
-		bias-pull-up;
-	};
-
-	pcie1_reset_n: pcie1-reset-n-state {
-		pins = "gpio2";
-		function = "gpio";
-		drive-strength = <16>;
-		output-low;
-		bias-disable;
-	};
-
-	pcie1_wake_n: pcie1-wake-n-state {
-		pins = "gpio3";
 		function = "gpio";
 		drive-strength = <2>;
 		bias-pull-up;
@@ -1112,11 +1091,6 @@
 		input-enable;
 	};
 };
-
-//&lpass_audiocc {
-//	compatible = "qcom,qcm6490-lpassaudiocc";
-//	/delete-property/ power-domains;
-//};
 
 &lpass_aon {
 	status = "okay";
