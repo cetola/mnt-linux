@@ -36,8 +36,7 @@ static const struct ci_hdrc_platform_data ci_zevio_pdata = {
 
 static const struct ci_hdrc_platform_data ci_k1_pdata = {
 	.capoffset	= DEF_CAPOFFSET,
-	.flags		= CI_HDRC_DISABLE_STREAMING |
-			  CI_HDRC_FORCE_VBUS_ACTIVE_ALWAYS |
+	.flags		= CI_HDRC_FORCE_VBUS_ACTIVE_ALWAYS |
 			  CI_HDRC_DUAL_ROLE_NOT_OTG,
 };
 
