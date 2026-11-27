@@ -14,3 +14,18 @@ config DRM_SPACEMIT_K1_DSI
 	  video. A picture also needs a display controller driver.
 
 	  If built as a module, it is called spacemit-k1-dsi.
+
+config DRM_SPACEMIT_K1_DPU
+	tristate "SpacemiT K1 display controller"
+	depends on DRM && OF
+	depends on ARCH_SPACEMIT || COMPILE_TEST
+	select DRM_BRIDGE_CONNECTOR
+	select DRM_CLIENT_SELECTION
+	select DRM_GEM_DMA_HELPER
+	select DRM_KMS_HELPER
+	help
+	  Support for the display controller of the SpacemiT K1 SoC, driving
+	  a single screen through the MIPI DSI host. It shows one linear
+	  XRGB8888 plane.
+
+	  If built as a module, it is called spacemit-k1-dpu.
