@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/phy/spacemit,k1-mipi-dphy.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: SpacemiT K1 MIPI DSI D-PHY
+
+maintainers:
+  - Stephano Cetola <stephano@cetola.net>
+
+description:
+  Transmit-only MIPI D-PHY with up to four data lanes, used by the DSI host
+  controller of the SpacemiT K1 SoC. Its registers directly follow those of
+  the DSI host controller.
+
+properties:
+  compatible:
+    const: spacemit,k1-mipi-dphy
+
+  reg:
+    maxItems: 1
+
+  clocks:
+    items:
+      - description: Register bus clock
+      - description: Escape clock, the unit of the PHY timing registers
+      - description: High-speed clock, one cycle per bit on each data lane
+
+  clock-names:
+    items:
+      - const: bus
+      - const: esc
+      - const: hs
+
+  resets:
+    maxItems: 1
+
+  power-domains:
+    maxItems: 1
+
+  avdd12-supply:
+    description: 1.2 V analog supply of the PHY
+
+  "#phy-cells":
+    const: 0
+
+required:
+  - compatible
+  - reg
+  - clocks
+  - clock-names
+  - resets
+  - avdd12-supply
+  - "#phy-cells"
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/clock/spacemit,k1-syscon.h>
+
+    phy@d421a980 {
+        compatible = "spacemit,k1-mipi-dphy";
+        reg = <0xd421a980 0x80>;
+        clocks = <&syscon_apmu CLK_DPU_HCLK>,
+                 <&syscon_apmu CLK_DPU_ESC>,
+                 <&syscon_apmu CLK_DPU_BIT>;
+        clock-names = "bus", "esc", "hs";
+        resets = <&syscon_apmu RESET_MIPI>;
+        avdd12-supply = <&reg_dsi_1v2>;
+        #phy-cells = <0>;
+    };
