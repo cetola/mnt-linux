@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config DRM_SPACEMIT_K1_DSI
+	tristate "SpacemiT K1 MIPI DSI host"
+	depends on DRM && OF
+	depends on ARCH_SPACEMIT || COMPILE_TEST
+	select CRC_CCITT
+	select DRM_KMS_HELPER
+	select DRM_MIPI_DSI
+	select GENERIC_PHY
+	select GENERIC_PHY_MIPI_DPHY
+	help
+	  Support for the MIPI DSI host controller of the SpacemiT K1 SoC.
+	  It sends DSI commands and acts as a DRM bridge for burst mode
+	  video. A picture also needs a display controller driver.
+
+	  If built as a module, it is called spacemit-k1-dsi.
