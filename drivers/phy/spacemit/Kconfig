@@ -2,6 +2,24 @@
 #
 # Phy drivers for SpacemiT platforms
 #
+config PHY_SPACEMIT_K1_MIPI_DPHY
+	tristate "SpacemiT K1 MIPI DSI D-PHY support"
+	depends on ARCH_SPACEMIT || COMPILE_TEST
+	depends on COMMON_CLK
+	depends on HAS_IOMEM
+	depends on OF
+	depends on REGULATOR
+	select GENERIC_PHY
+	select GENERIC_PHY_MIPI_DPHY
+	default ARCH_SPACEMIT
+	help
+	  Enable support for the MIPI D-PHY of the DSI output on the
+	  SpacemiT K1 SoC. The PHY drives up to four data lanes and is
+	  needed to connect a MIPI DSI panel. It is used by the K1 DSI
+	  host controller driver.
+
+	  If built as a module, it is called phy-k1-mipi-dphy.
+
 config PHY_SPACEMIT_K1_PCIE
 	tristate "PCIe and combo PHY driver for the SpacemiT K1 SoC"
 	depends on ARCH_SPACEMIT || COMPILE_TEST
