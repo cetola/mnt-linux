@@ -270,6 +270,11 @@ static int pvr_power_init_manual(struct pvr_device *pvr_dev)
 	return 0;
 }
 
+static unsigned long pvr_core_clk_hz;
+module_param_named(core_clk_hz, pvr_core_clk_hz, ulong, 0400);
+MODULE_PARM_DESC(core_clk_hz,
+		 "Set the GPU core clock to this rate at power on (0: leave it)");
+
 static int pvr_power_on_sequence_manual(struct pvr_device *pvr_dev)
 {
 	int err;
@@ -299,6 +304,16 @@ static int pvr_power_on_sequence_manual(struct pvr_device *pvr_dev)
 	err = reset_control_deassert(pvr_dev->reset);
 	if (err)
 		goto err_mem_clk_disable;
+
+	/* Some clocks only change while enabled, so not before this. */
+	if (pvr_core_clk_hz) {
+		err = clk_set_rate(pvr_dev->core_clk, pvr_core_clk_hz);
+		if (err)
+			drm_warn(from_pvr_device(pvr_dev),
+				 "cannot set the core clock: %d\n", err);
+		drm_info_once(from_pvr_device(pvr_dev), "core clock %lu Hz\n",
+			      clk_get_rate(pvr_dev->core_clk));
+	}
 
 	return 0;
 
