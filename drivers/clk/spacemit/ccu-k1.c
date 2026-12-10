@@ -365,7 +365,8 @@ static const struct clk_parent_data pmua_aclk_parents[] = {
 	CCU_PARENT_HW(pll1_d10_245p76),
 	CCU_PARENT_HW(pll1_d8_307p2),
 };
-CCU_MUX_DIV_FC_DEFINE(pmua_aclk, pmua_aclk_parents, APMU_ACLK_CLK_CTRL, 1, 2, BIT(4), 0, 1, 0);
+CCU_MUX_DIV_FC_DEFINE(pmua_aclk, pmua_aclk_parents, APMU_ACLK_CLK_CTRL, 1, 2, BIT(4), 0, 1,
+		      CLK_IS_CRITICAL);
 
 static const struct clk_parent_data cci550_clk_parents[] = {
 	CCU_PARENT_HW(pll1_d5_491p52),
